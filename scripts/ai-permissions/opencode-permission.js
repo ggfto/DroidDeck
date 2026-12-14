@@ -13,7 +13,9 @@
 // Instalação: copie para ~/.config/opencode/plugins/droiddeck-permissions.js
 // (Windows: %USERPROFILE%\.config\opencode\plugins\droiddeck-permissions.js) ou para
 // .opencode/plugins/ na raiz do projeto, e reinicie o OpenCode. Sem o DroidDeck
-// rodando, toda permissão é rejeitada (fail closed).
+// rodando, toda permissão é rejeitada (fail closed). No modo headless (`opencode run`) o
+// núcleo auto-rejeita sem esperar este plugin — a aprovação vale na TUI interativa e no
+// servidor, onde o núcleo aguarda esta resposta.
 
 const URL = "http://127.0.0.1:4787/api/ai-permissions/request";
 const TIMEOUT_MS = 150000;
@@ -46,19 +48,39 @@ async function replyPermission(client, props, directory, reply) {
   if (!client || !requestID) return false;
 
   const attempts = [];
+  // REST direto no servidor que hospeda este plugin primeiro: é o formato do OpenAPI 1.19.x
+  // (POST /permission/{requestID}/reply com {reply}; campo extra no corpo é recusado) e o
+  // client do SDK nesta versão não aceita as assinaturas tentadas antes — a REST respondeu.
+  // A URL do servidor mora no getConfig() do client do SDK (baseUrl direto vem undefined).
+  let discovered = "";
+  try { discovered = client._client?.getConfig?.()?.baseUrl || ""; } catch {}
+  const base = (discovered || client.baseUrl || client._baseUrl || "http://127.0.0.1:4096").replace(/\/$/, "");
+  attempts.push(async () => {
+    const r = await fetch(`${base}/permission/${requestID}/reply`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ reply }),
+    });
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  });
   if (client.permission?.reply) {
+    attempts.push(() => client.permission.reply({ requestID, reply }));
     attempts.push(() =>
-      client.permission.reply({ requestID, reply, sessionID, directory: directory || undefined }),
+      client.permission.reply({ requestID, reply, directory: directory || undefined }),
     );
-    attempts.push(() => client.permission.reply({ sessionID, requestID, decision: reply }));
   }
   if (client.v2?.session?.permission?.reply) {
-    attempts.push(() => client.v2.session.permission.reply({ sessionID, requestID, decision: reply }));
     attempts.push(() => client.v2.session.permission.reply({ sessionID, requestID, reply }));
   }
-  if (client.session?.permission?.reply) {
-    attempts.push(() => client.session.permission.reply({ sessionID, requestID, decision: reply }));
-    attempts.push(() => client.session.permission.reply({ sessionID, requestID, reply }));
+  if (sessionID) {
+    attempts.push(async () => {
+      const r = await fetch(`${base}/session/${sessionID}/permissions/${requestID}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ response: reply }),
+      });
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    });
   }
 
   for (const attempt of attempts) {

@@ -74,6 +74,9 @@ namespace DroidDeck.Services
         /// </summary>
         public async Task<string> WaitAsync(string provider, string tool, string summary)
         {
+            // Ninguém olhando o celular: nega já, sem travar a ferramenta pelo prazo inteiro.
+            if (_hub != null && DeckHub.ConnectedCount == 0) return Deny;
+
             var cleanTool = string.IsNullOrWhiteSpace(tool) ? "tool" : tool.Trim();
             var info = new PendingPermission(
                 Guid.NewGuid().ToString("N"),
