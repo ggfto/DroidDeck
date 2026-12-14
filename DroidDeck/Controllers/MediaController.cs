@@ -47,7 +47,20 @@ namespace DroidDeck.Controllers
         public async Task<IActionResult> SendCommand(string id, [FromBody] MediaCommandData command)
         {
             _logger.LogDebug("SendCommand called for {id}: {command}", id, command.Command);
-            var result = await _mediaService.SendCommandAsync(id, command.Command);
+            return await ApplyCommand(id, command.Command);
+        }
+
+        /// <summary>Comando na sessão que está tocando (id null), como as teclas de mídia do teclado.</summary>
+        [HttpPost("command")]
+        public async Task<IActionResult> SendCommandToCurrent([FromBody] MediaCommandData command)
+        {
+            _logger.LogDebug("SendCommandToCurrent called: {command}", command.Command);
+            return await ApplyCommand(null, command.Command);
+        }
+
+        private async Task<IActionResult> ApplyCommand(string? sessionId, string commandText)
+        {
+            var result = await _mediaService.SendCommandAsync(sessionId, commandText);
 
             if (result.Success)
             {
@@ -59,7 +72,7 @@ namespace DroidDeck.Controllers
                 await _hubContext.Clients.All.SendAsync("ReceiveMediaState", new
                 {
                     sessionId = result.SessionId,
-                    command = command.Command,
+                    command = commandText,
                     playing = result.Playing
                 });
 

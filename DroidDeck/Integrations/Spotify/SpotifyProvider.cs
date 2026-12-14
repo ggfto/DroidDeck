@@ -21,8 +21,13 @@ namespace DroidDeck.Integrations
         public const string TypeName = "spotify";
 
         private readonly SpotifyIntegration _spotify;
+        private readonly ILogger<SpotifyProvider> _logger;
 
-        public SpotifyProvider(SpotifyIntegration spotify) => _spotify = spotify;
+        public SpotifyProvider(SpotifyIntegration spotify, ILogger<SpotifyProvider> logger)
+        {
+            _spotify = spotify;
+            _logger = logger;
+        }
 
         public string Type => TypeName;
         public string StateEvent => SpotifyIntegration.Event;
@@ -63,7 +68,7 @@ namespace DroidDeck.Integrations
             {
                 case "playpause":
                 case "nowplaying":
-                    await _spotify.CallAsync(HttpMethod.Put, p?.Playing == true ? "/me/player/pause" : "/me/player/play");
+                    await TogglePlayPauseAsync();
                     break;
                 case "next":
                     await _spotify.CallAsync(HttpMethod.Post, "/me/player/next");
@@ -96,6 +101,43 @@ namespace DroidDeck.Integrations
             // Mostra o efeito sem esperar o proximo ciclo de 3 s.
             await Task.Delay(300);
             try { await _spotify.RefreshAsync(); } catch { }
+        }
+
+        /// <summary>
+        /// Alterna tocar/pausar pelo estado fresco do player (o do poll pode estar atrasado logo
+        /// depois de um toque). Se o play simples falha sem dispositivo ativo, transfere o
+        /// playback para um dispositivo conhecido e toca.
+        /// </summary>
+        private async Task TogglePlayPauseAsync()
+        {
+            try { await _spotify.RefreshAsync(); } catch { }
+            if (_spotify.Current?.Playing == true)
+            {
+                try { await _spotify.CallAsync(HttpMethod.Put, "/me/player/pause"); }
+                catch (Exception ex) { _logger.LogWarning(ex, "Spotify: nao consegui pausar pelo botao."); }
+                return;
+            }
+            try
+            {
+                await _spotify.CallAsync(HttpMethod.Put, "/me/player/play");
+            }
+            catch (Exception)
+            {
+                try
+                {
+                    using var devices = await _spotify.CallAsync(HttpMethod.Get, "/me/player/devices");
+                    var deviceId = devices?.RootElement.TryGetProperty("devices", out var list) == true
+                        && list.ValueKind == JsonValueKind.Array && list.GetArrayLength() > 0
+                        && list[0].TryGetProperty("id", out var id) && id.ValueKind == JsonValueKind.String
+                        ? id.GetString() : null;
+                    if (deviceId == null) throw new InvalidOperationException("Nenhum dispositivo Spotify ativo.");
+                    await _spotify.CallAsync(HttpMethod.Put, "/me/player", new { device_ids = new[] { deviceId }, play = true });
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogWarning(ex, "Spotify: nao consegui tocar pelo botao.");
+                }
+            }
         }
     }
 }
