@@ -1,6 +1,7 @@
 import 'package:droiddeck/src/config/pc_switcher.dart';
 import 'package:droiddeck/src/plugins/plugin_profile_switch.dart';
 import 'package:droiddeck/src/services/signalr_service.dart';
+import 'package:droiddeck/src/services/update_service.dart';
 import 'package:droiddeck/src/stream_deck/layout/desktop_layout.dart';
 import 'package:droiddeck/src/studio/companion_surface_page.dart';
 import 'package:droiddeck/src/studio/tally_page.dart';
@@ -75,6 +76,8 @@ class _StreamDeckPageState extends State<StreamDeckPage> {
     if (WebMode.deck) _loadSharedGrid();
     // Catálogo de ações: ícones padrão e estados ao vivo (timers, Windows).
     ActionCatalog.instance.load();
+    // Aviso de versão nova do app (no máximo uma checagem por dia; some na web).
+    updateService.check();
 
     // Sync ao vivo: recarrega os perfis quando o backend avisa que o deck mudou
     // (ex.: alguém editou no configurador web do PC).
@@ -826,6 +829,13 @@ class _StreamDeckPageState extends State<StreamDeckPage> {
                       return _buildButtonGrid(profiles[pageIndex], profiles, g);
                     },
                   ),
+                  // Há versão nova do app: aviso no topo, sem cobrir a grade.
+                  Positioned(
+                    top: 8,
+                    left: 12,
+                    right: 12,
+                    child: const _UpdateBanner(),
+                  ),
                   // Tela cheia esconde a barra (e o selo). Se a conexão cair, o selo volta
                   // no canto: o deck não fica mudo apertando botões que não chegam ao PC.
                   if (widget.isFullscreen) const _FullscreenLinkBadge(),
@@ -998,6 +1008,57 @@ class _EmptyDeckHint extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+/// Aviso de versão nova do app no topo do deck: tocar em Atualizar baixa o APK e
+/// abre o instalador do Android (com confirmação do sistema).
+class _UpdateBanner extends StatelessWidget {
+  const _UpdateBanner();
+
+  @override
+  Widget build(BuildContext context) {
+    return Watch((_) {
+      final upd = updateService.updateAvailable.value;
+      if (upd == null) return const SizedBox.shrink();
+      final downloading = updateService.downloading.value;
+      final progress = updateService.downloadProgress.value;
+      final scheme = Theme.of(context).colorScheme;
+      return Card(
+        color: scheme.primaryContainer,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          child: Row(
+            children: [
+              Icon(Icons.system_update, color: scheme.onPrimaryContainer),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  tr('Nova versão {version} disponível', {'version': upd.version}),
+                  style: TextStyle(color: scheme.onPrimaryContainer, fontWeight: FontWeight.w600),
+                ),
+              ),
+              if (downloading)
+                SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(strokeWidth: 2, value: progress),
+                )
+              else
+                TextButton(
+                  onPressed: updateService.downloadAndInstall,
+                  child: Text(tr('Atualizar')),
+                ),
+              IconButton(
+                icon: Icon(Icons.close, color: scheme.onPrimaryContainer),
+                onPressed: updateService.dismiss,
+                tooltip: tr('Depois'),
+              ),
+            ],
+          ),
+        ),
+      );
+    });
   }
 }
 

@@ -94,7 +94,7 @@ phone app alone does nothing. On an iPhone or iPad, use the
    It lives in the system tray and updates itself. (Prefer no installer? Use `DroidDeck-win-x64.zip`,
    extract it and run `DroidDeck.exe`.) No .NET install needed.
 2. **Android** — install `DroidDeck.apk` from the same release.
-   To get Android updates automatically, [add DroidDeck to Obtainium](https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/ggfto/DroidDeck).
+   The app lets you know when a new version is out and updates through the Android installer; if you prefer, [add DroidDeck to Obtainium](https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/ggfto/DroidDeck) to get updates there.
 3. **Pair** — right-click the tray icon → **Parear dispositivo (QR)…** and scan the code with the app.
 4. **Configure** — open `http://localhost:4787/` on the PC to edit your buttons. Changes show up on the phone instantly.
 

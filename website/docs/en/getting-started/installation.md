@@ -62,8 +62,11 @@ updates** in the tray menu. To uninstall, use Windows *Settings → Apps*.
 Android 7.0 or later is required. The app needs the camera only to scan pairing QR codes.
 
 !!! tip "Android updates"
-    The APK doesn't update itself. [Obtainium](https://github.com/ImranR98/Obtainium) watches the
-    GitHub releases and offers each new version: [add DroidDeck to Obtainium](https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/ggfto/DroidDeck).
+    The app checks the GitHub releases for a new version at most once a day and, when it finds
+    one, shows a banner on top of the deck. Tapping **Update** downloads the APK and opens the
+    Android installer (allow installs from this source the first time); dismissing hides only
+    that version. If you prefer, [Obtainium](https://github.com/ImranR98/Obtainium) also works:
+    [add DroidDeck to Obtainium](https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/ggfto/DroidDeck).
 
 **Next: [pair the phone with the PC](pairing.md).**
 

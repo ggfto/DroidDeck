@@ -94,7 +94,7 @@ botões). Só o app do celular não faz nada. Num iPhone ou iPad, use o
    Ele fica na bandeja do sistema e se atualiza sozinho. (Prefere sem instalar? Use o `DroidDeck-win-x64.zip`,
    descompacte e rode o `DroidDeck.exe`.) Não precisa instalar o .NET.
 2. **Android** — instale o `DroidDeck.apk` da mesma release.
-   Para receber as atualizações do Android, [adicione o DroidDeck ao Obtainium](https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/ggfto/DroidDeck).
+   O app avisa quando sai uma versão nova e atualiza pelo instalador do Android; se preferir, [adicione o DroidDeck ao Obtainium](https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/ggfto/DroidDeck) para receber as atualizações por lá.
 3. **Parear** — clique com o botão direito no ícone da bandeja → **Parear dispositivo (QR)…** e escaneie o código com o app.
 4. **Configurar** — abra `http://localhost:4787/` no PC para editar seus botões. As mudanças aparecem no celular na hora.
 
