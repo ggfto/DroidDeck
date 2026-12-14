@@ -1,3 +1,18 @@
+# [1.16.0](https://github.com/ggfto/DroidDeck/compare/v1.15.0...v1.16.0) (2026-12-14)
+
+
+### Bug Fixes
+
+* **aprovacoes:** nega sem celular conectado e acerta a URL do servidor no plugin ([f1ed59d](https://github.com/ggfto/DroidDeck/commit/f1ed59d684170ece5d93bb58ce2781b000504e08))
+* **spotify:** alterna play/pause pelo estado fresco e transfere para aparelho ativo ([f1e0189](https://github.com/ggfto/DroidDeck/commit/f1e01893c3728c68e724cf4db45372be01ce926e))
+
+
+### Features
+
+* **atualizacao:** app avisa de versão nova e atualiza pelo instalador do Android ([195f8c4](https://github.com/ggfto/DroidDeck/commit/195f8c49b2f2711942f343513ff23876e68720f8))
+* **deck:** sessões de IA com aprovações, monitor fundo, site, calendário, notas e templates ([e2893c8](https://github.com/ggfto/DroidDeck/commit/e2893c86d45a699b9d8d2238c63d3e8ead5d67f8))
+* **uso-de-ia:** vários provedores por botão com opencode, litellm, freellmapi e % livre ([1025b9c](https://github.com/ggfto/DroidDeck/commit/1025b9c3df8f70430d81c160d691c10803d57f84))
+
 # [1.15.0](https://github.com/ggfto/DroidDeck/compare/v1.14.3...v1.15.0) (2026-12-01)
 
 
