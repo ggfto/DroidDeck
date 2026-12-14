@@ -192,10 +192,12 @@ class DynamicDeckButton extends StatelessWidget {
               TextSpan(
                   text: '↑ ${_fmtRate(stats.netUp)}',
                   style: const TextStyle(color: Colors.lightBlueAccent)),
-            ]),
+            ],
             style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
-          )),
+          ))),
         ],
+        if (_params['net'] == 'true' && stats.pingMs != null)
+          UsageRow.text('Ping', '${stats.pingMs!.round()} ms'),
       ],
     );
   }
@@ -240,9 +242,43 @@ class DynamicDeckButton extends StatelessWidget {
     );
   }
 
+  /// Estilo "Gráfico" dos medidores: valor grande sobre a linha do histórico (60 s).
+  Widget _chart(IconData icon, String name, String value, List<double> history, double pct) =>
+      Builder(builder: (context) {
+        final fg = DeckTile.foregroundOf(context);
+        return Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                Icon(icon, size: 12),
+                const SizedBox(width: 4),
+                Flexible(
+                  child: Text(name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 10, color: fg.withValues(alpha: 0.85))),
+                ),
+              ]),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(value, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+              ),
+              const SizedBox(height: 4),
+              Sparkline(values: history, color: _usageColor(pct)),
+            ],
+          ),
+        );
+      });
+
   Widget _buildCpuMonitor(SystemStats stats) {
     double pct = stats.cpuUsage;
     if (pct.isNaN || pct.isInfinite) pct = 0;
+    if (_params['style'] == 'chart' && stats.cpuHistory.isNotEmpty) {
+      return _chart(Icons.memory, 'CPU', '${pct.round()}%', stats.cpuHistory, pct);
+    }
     if (_bars) return UsageBar(icon: Icons.memory, name: 'CPU', percent: pct);
     return _gauge(
       percent: pct,
@@ -258,6 +294,9 @@ class DynamicDeckButton extends StatelessWidget {
     final detail = stats.ramTotal > 0
         ? '${stats.ramUsedGb.toStringAsFixed(1)}/${stats.ramTotalGb.toStringAsFixed(1)}G'
         : 'RAM';
+    if (_params['style'] == 'chart' && stats.ramHistory.isNotEmpty) {
+      return _chart(Icons.memory_outlined, tr('RAM'), '${pct.round()}%', stats.ramHistory, pct);
+    }
     if (_bars) {
       return UsageBar(
         icon: Icons.memory_outlined,
@@ -277,6 +316,9 @@ class DynamicDeckButton extends StatelessWidget {
   Widget _buildGpuMonitor(SystemStats stats) {
     double pct = stats.gpuUsage;
     if (pct.isNaN || pct.isInfinite) pct = 0;
+    if (_params['style'] == 'chart' && stats.gpuHistory.isNotEmpty) {
+      return _chart(Icons.videogame_asset, 'GPU', '${pct.round()}%', stats.gpuHistory, pct);
+    }
     if (_bars) return UsageBar(icon: Icons.videogame_asset, name: 'GPU', percent: pct);
     return _gauge(
       percent: pct,
@@ -311,10 +353,13 @@ class DynamicDeckButton extends StatelessWidget {
                 fontSize: 11,
               ),
             ),
-            const Opacity(
-              opacity: 0.7,
-              child: Text('NET', style: TextStyle(fontSize: 10)),
-            ),
+          if (stats.pingMs != null)
+            Text('Ping ${stats.pingMs!.round()} ms',
+                style: TextStyle(fontSize: 10, color: Colors.grey[400])),
+          const Opacity(
+            opacity: 0.7,
+            child: Text('NET', style: TextStyle(fontSize: 10)),
+          ),
           ],
         ),
       ),

@@ -14,11 +14,17 @@ const infoTypes = {
   'url',
   'notifications',
   'ai_usage',
+  'ai_sessions',
+  'website_status',
+  'calendar',
+  'notes',
+  'checklist',
 };
 
 /// Botão que mostra uma informação ao vivo: relógio, clima, o que está tocando, a saída
 /// de um comando ou um valor de uma URL. O relógio é calculado aqui; o resto vem do PC
-/// (ReceiveInfoState / ReceiveNowPlaying). O toque executa a ação do botão, se houver.
+/// (ReceiveInfoState / ReceiveNowPlaying). O toque executa a ação do botão, se houver —
+/// exceto no "tocando agora", que alterna play/pause quando não há outra ação de mídia no toque.
 class InfoDeckButton extends StatefulWidget {
   final DeckButton button;
   final VoidCallback onTap;
@@ -43,6 +49,19 @@ class _InfoDeckButtonState extends State<InfoDeckButton> {
   String get _type => widget.button.dynamicType ?? '';
   Map<String, String> get _params => widget.button.dynamicParameters ?? const {};
 
+  /// Tocando agora: o toque alterna play/pause em vez de cair na ação (pause/play) do botão.
+  /// No preview do configurador não: lá o toque é só pra arrastar o botão de lugar.
+  bool get _toggleOnTap =>
+      !WebMode.configurator &&
+      nowPlayingTapToggles(_type, widget.button.action?.type,
+          widget.button.action?.parameters['command'], _params);
+
+  Future<void> _toggleMedia() async {
+    try {
+      await Injector.get<DroidDeckClient>().postJson('/api/v1/Media/command', {'command': 'playpause'});
+    } catch (_) {}
+  }
+
   @override
   void initState() {
     super.initState();
@@ -63,10 +82,12 @@ class _InfoDeckButtonState extends State<InfoDeckButton> {
   Widget build(BuildContext context) {
     return DeckTile(
       color: widget.color,
-      onTap: widget.onTap,
+      onTap: _toggleOnTap ? _toggleMedia : widget.onTap,
       onLongPress: widget.onLongPress,
       child: switch (_type) {
         'clock' => _buildClock(),
+        'notes' => _buildNotes(),
+        'checklist' => _buildChecklist(),
         'now_playing' => Watch((_) => _buildNowPlaying(Injector.get<SignalRService>()
             .stateOf('ReceiveNowPlaying'))),
         _ => Watch((_) {
@@ -165,6 +186,15 @@ class _InfoDeckButtonState extends State<InfoDeckButton> {
     }
     if (_type == 'ai_usage' && !error && v['rows'] is List) {
       return _buildAiUsage((v['rows'] as List).whereType<Map>().toList());
+    }
+    if (_type == 'ai_sessions' && !error && v['rows'] is List) {
+      return _buildAiSessions((v['rows'] as List).whereType<Map>().toList());
+    }
+    if (_type == 'website_status' && !error && v['rows'] is List) {
+      return _buildWebsiteStatus((v['rows'] as List).whereType<Map>().toList());
+    }
+    if (_type == 'calendar' && !error && v['rows'] is List) {
+      return _buildCalendar((v['rows'] as List).whereType<Map>().toList());
     }
     if (_type == 'notifications' && !error) {
       final count = int.tryParse(text) ?? 0;
@@ -497,6 +527,262 @@ class _InfoDeckButtonState extends State<InfoDeckButton> {
     });
   }
 
+  // ---- Sessões de IA, site, calendário, notas e checklist ----
+
+  Widget _buildAiSessions(List<Map> rows) {
+    if (rows.isEmpty) {
+      return Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+        const Icon(Icons.auto_awesome, size: 22),
+        const SizedBox(height: 4),
+        _small(_label ?? tr('Sem sessões recentes')),
+      ]);
+    }
+    final filter = _params['provider'] ?? '';
+    final waiting = Injector.get<SignalRService>()
+        .aiPermissions
+        .value
+        .where((p) => filter.isEmpty || p['provider'] == filter)
+        .length;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+      child: LayoutBuilder(builder: (context, c) {
+        final fg = DeckTile.foregroundOf(context);
+        Widget sessionRow(Map r) {
+          final provider = '${r['key'] ?? ''}';
+          final color = aiProviderColor(provider);
+          final parts = <String>[
+            if (filter.isEmpty) aiProviderName(provider),
+            if (r['sub'] != null) '${r['sub']}',
+            if (r['active'] == true) tr('ativa'),
+          ];
+          return Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Row(
+              children: [
+                Container(
+                  width: 28,
+                  height: 28,
+                  decoration: BoxDecoration(
+                    color: color.withValues(alpha: 0.9),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Stack(children: [
+                    Center(child: Icon(aiProviderIcon(provider), size: 16, color: Colors.white)),
+                    if (r['active'] == true)
+                      Positioned(
+                        right: 2,
+                        top: 2,
+                        child: Container(
+                          width: 7,
+                          height: 7,
+                          decoration: const BoxDecoration(
+                              shape: BoxShape.circle, color: Colors.greenAccent),
+                        ),
+                      ),
+                  ]),
+                ),
+                const SizedBox(width: 7),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text('${r['text'] ?? ''}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                      if (parts.isNotEmpty)
+                        Text(parts.join(' · '),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style:
+                                TextStyle(fontSize: 9.5, color: fg.withValues(alpha: 0.65))),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(compactCount((r['count'] as num?)?.toInt() ?? 0),
+                        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
+                    Text(relativeWhen(DateTime.tryParse('${r['resetsAt'] ?? ''}')),
+                        style: TextStyle(fontSize: 9.5, color: fg.withValues(alpha: 0.65))),
+                  ],
+                ),
+              ],
+            ),
+          );
+        }
+
+        return FittedBox(
+          fit: BoxFit.scaleDown,
+          child: SizedBox(
+            width: c.maxWidth,
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Expanded(child: _small(_label ?? tr('Sessões de IA'))),
+                    if (waiting > 0)
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                        decoration: const BoxDecoration(
+                            shape: BoxShape.circle, color: Colors.redAccent),
+                        child: Text('$waiting',
+                            style: const TextStyle(
+                                fontSize: 10, fontWeight: FontWeight.bold, color: Colors.white)),
+                      ),
+                  ],
+                ),
+                for (final r in rows.take(3)) sessionRow(r),
+              ],
+            ),
+          ),
+        );
+      }),
+    );
+  }
+
+  Widget _buildWebsiteStatus(List<Map> rows) {
+    final r = rows.isEmpty ? null : rows.first;
+    final up = r != null && r['percent'] == 100;
+    final ms = (r?['count'] as num?)?.toInt();
+    final code = r?['text'] as String?;
+    return Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        _small(_label ?? tr('Status do site')),
+        const SizedBox(height: 4),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Container(
+              width: 12,
+              height: 12,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: up ? Colors.greenAccent : Colors.redAccent,
+              ),
+            ),
+            const SizedBox(width: 6),
+            Text(up ? (ms != null ? '$ms ms' : 'OK') : tr('Fora do ar'),
+                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+          ],
+        ),
+        if (code != null && code.isNotEmpty) _small('HTTP $code', alpha: 0.6),
+      ],
+    );
+  }
+
+  Widget _buildCalendar(List<Map> rows) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _small(_label ?? tr('Calendário')),
+          const SizedBox(height: 2),
+          if (rows.isEmpty)
+            _small(tr('Nada na agenda'))
+          else
+            for (final r in rows.take(3))
+              Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: Row(children: [
+                  Text(
+                      resetLabel(
+                          DateTime.tryParse('${r['resetsAt'] ?? ''}')?.toLocal() ?? DateTime.now()),
+                      style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600)),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text('${r['text'] ?? ''}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 11)),
+                  ),
+                ]),
+              ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildNotes() {
+    final lines = (_params['text'] ?? '')
+        .split('\n')
+        .map((l) => l.trim())
+        .where((l) => l.isNotEmpty)
+        .toList();
+    return Padding(
+      padding: const EdgeInsets.all(6),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _small(_label ?? tr('Notas')),
+          const SizedBox(height: 2),
+          if (lines.isEmpty)
+            _small(tr('Sem dados'))
+          else
+            for (final line in lines.take(4))
+              Text(line,
+                  textAlign: TextAlign.center,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 11)),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildChecklist() {
+    final items = <({bool done, String label})>[];
+    for (final raw in (_params['items'] ?? '').split('\n')) {
+      final line = raw.trim();
+      if (line.isEmpty) continue;
+      var s = line.startsWith('- ') ? line.substring(2).trim() : line;
+      final done = s.startsWith('[x]') || s.startsWith('[X]');
+      if (done || s.startsWith('[ ]')) s = s.substring(3).trim();
+      items.add((done: done, label: s));
+    }
+    final open = items.where((i) => !i.done).length;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _small(_label ?? tr('Checklist')),
+          const SizedBox(height: 2),
+          if (items.isEmpty)
+            _small(tr('Sem dados'))
+          else ...[
+            for (final item in items.take(3))
+              Row(children: [
+                Icon(item.done ? Icons.check_box : Icons.check_box_outline_blank,
+                    size: 14, color: item.done ? Colors.greenAccent : null),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(item.label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                          fontSize: 11,
+                          decoration: item.done ? TextDecoration.lineThrough : null)),
+                ),
+              ]),
+            if (open > 0) _small(tr('{n} restantes', {'n': '$open'}), alpha: 0.6),
+          ],
+        ],
+      ),
+    );
+  }
+
   // ---- Tocando agora ----
 
   Widget _buildNowPlaying(Map<String, dynamic> np) {
@@ -583,12 +869,49 @@ IconData weatherIcon(int? code, bool isDay) {
 /// Quanto sobra livre de uma janela: 100% menos o usado (nunca abaixo de zero — há quem passe de 100%).
 int freePercent(double used) => (100 - used).round().clamp(0, 100);
 
+/// "há 5 min" de uma sessão/atividade; sem data, texto vazio (o segmento some da linha).
+String relativeWhen(DateTime? at, {DateTime? now}) {
+  if (at == null) return '';
+  final diff = (now ?? DateTime.now()).difference(at);
+  if (diff.inMinutes < 1) return tr('agora');
+  if (diff.inMinutes < 60) return tr('há {n} min', {'n': '${diff.inMinutes}'});
+  if (diff.inHours < 24) return tr('há {n} h', {'n': '${diff.inHours}'});
+  return tr('há {n} d', {'n': '${diff.inDays}'});
+}
+
 /// Cor da barra de uso: verde, laranja a partir de 60%, vermelho a partir de 85%.
 Color usageColor(double pct) {
   if (pct > 85) return Colors.redAccent;
   if (pct > 60) return Colors.orangeAccent;
   return Colors.greenAccent;
 }
+
+/// Toque do "tocando agora" alterna play/pause quando não há outra ação disputando o toque:
+/// sem ação, ou ação de mídia de play/pause (o caso de quem configurou só "pause"). Ação que
+/// não é de mídia — e o opt-out do editor (tapToggle=false) — continuam valendo o toque normal.
+bool nowPlayingTapToggles(
+    String? dynamicType, String? actionType, String? mediaCommand, Map<String, String> params) {
+  if (dynamicType != 'now_playing' || params['tapToggle'] == 'false') return false;
+  if (actionType == null || actionType.isEmpty || actionType == 'none') return true;
+  if (actionType != 'media') return false;
+  final cmd = (mediaCommand ?? '').toLowerCase();
+  return cmd.isEmpty || cmd == 'playpause' || cmd == 'toggle' || cmd == 'play' || cmd == 'pause';
+}
+
+/// Cor do selo de cada ferramenta de IA no botão de sessões.
+Color aiProviderColor(String provider) => switch (provider) {
+      'claude' => const Color(0xFFD97757),
+      'codex' => const Color(0xFF10A37F),
+      'opencode' => const Color(0xFF7C8DA6),
+      _ => Colors.grey,
+    };
+
+IconData aiProviderIcon(String provider) => switch (provider) {
+      'claude' => Icons.auto_awesome,
+      'codex' => Icons.code,
+      'opencode' => Icons.terminal,
+      _ => Icons.smart_toy,
+    };
 
 /// Nome da ferramenta de IA no título do botão; provider desconhecido cai no Claude, o padrão.
 String aiProviderName(String? provider) => switch (provider) {

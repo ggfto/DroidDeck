@@ -35,6 +35,9 @@ namespace DroidDeck.Services
         public const string TypeNowPlaying = "now_playing";
         public const string TypeNotifications = "notifications";
         public const string TypeAiUsage = "ai_usage";
+        public const string TypeAiSessions = "ai_sessions";
+        public const string TypeWebsiteStatus = "website_status";
+        public const string TypeCalendar = "calendar";
 
         private static readonly TimeSpan WeatherEvery = TimeSpan.FromMinutes(15);
         private const int MaxText = 200;
@@ -45,6 +48,8 @@ namespace DroidDeck.Services
         private readonly MediaControlService _media;
         private readonly IHttpClientFactory _http;
         private readonly AiUsageService _ai;
+        private readonly AiSessionsService _aiSessions;
+        private readonly WebsiteStatusService _website;
 
         private readonly ConcurrentDictionary<string, InfoValue> _values = new();
         private readonly ConcurrentDictionary<string, DateTime> _nextRun = new();
@@ -55,7 +60,8 @@ namespace DroidDeck.Services
         private int _thumbRetries;
 
         public InfoService(ILogger<InfoService> logger, IHubContext<DeckHub> hub, StreamDeckConfigService config,
-            MediaControlService media, IHttpClientFactory http, AiUsageService ai)
+            MediaControlService media, IHttpClientFactory http, AiUsageService ai,
+            AiSessionsService aiSessions, WebsiteStatusService website)
         {
             _logger = logger;
             _hub = hub;
@@ -63,6 +69,8 @@ namespace DroidDeck.Services
             _media = media;
             _http = http;
             _ai = ai;
+            _aiSessions = aiSessions;
+            _website = website;
         }
 
         public class InfoValue
@@ -106,7 +114,7 @@ namespace DroidDeck.Services
             };
 
             private static string RowsKey(List<InfoRow>? rows) =>
-                rows == null ? "" : string.Join(";", rows.Select(r => $"{r.Key}:{r.Percent}:{r.Count}:{r.ResetsAt}:{r.Text}"));
+                rows == null ? "" : string.Join(";", rows.Select(r => $"{r.Key}:{r.Percent}:{r.Count}:{r.ResetsAt}:{r.Text}:{r.Sub}:{r.Active}"));
 
             private static string SectionsKey(List<AiSection>? sections) =>
                 sections == null ? "" : string.Join(";", sections.Select(s =>
@@ -125,6 +133,10 @@ namespace DroidDeck.Services
             public long? Count { get; set; }
             public DateTimeOffset? ResetsAt { get; set; }
             public string? Text { get; set; }
+            /// <summary>Segunda linha da medida quando há (modelo da sessão de IA, por exemplo).</summary>
+            public string? Sub { get; set; }
+            /// <summary>Sessão de IA em andamento (bolinha verde no botão).</summary>
+            public bool Active { get; set; }
         }
 
         /// <summary>
@@ -169,7 +181,7 @@ namespace DroidDeck.Services
                         .ToList();
 
                     // Botoes apagados ou que mudaram de tipo saem do estado.
-                    var ids = buttons.Where(b => b.DynamicType is TypeWeather or TypeCommand or TypeUrl or TypeNotifications or TypeAiUsage)
+                    var ids = buttons.Where(b => b.DynamicType is TypeWeather or TypeCommand or TypeUrl or TypeNotifications or TypeAiUsage or TypeAiSessions or TypeWebsiteStatus or TypeCalendar)
                         .Select(b => b.Id).ToHashSet();
                     var removed = false;
                     foreach (var id in _values.Keys.Where(k => !ids.Contains(k)).ToList())
@@ -179,7 +191,7 @@ namespace DroidDeck.Services
                     var now = DateTime.UtcNow;
                     foreach (var b in buttons)
                     {
-                        if (b.DynamicType is not (TypeWeather or TypeCommand or TypeUrl or TypeNotifications or TypeAiUsage)) continue;
+                        if (b.DynamicType is not (TypeWeather or TypeCommand or TypeUrl or TypeNotifications or TypeAiUsage or TypeAiSessions or TypeWebsiteStatus or TypeCalendar)) continue;
                         var key = b.Id + "|" + Signature(b);
                         if (_nextRun.TryGetValue(key, out var next) && next > now) continue;
                         if (!_running.TryAdd(b.Id, true)) continue;
@@ -211,7 +223,7 @@ namespace DroidDeck.Services
         {
             if (b.DynamicType == TypeWeather) return WeatherEvery;
             if (b.DynamicType == TypeNotifications) return TimeSpan.FromSeconds(3);
-            if (b.DynamicType == TypeAiUsage) return TimeSpan.FromSeconds(60);
+            if (b.DynamicType == TypeAiUsage || b.DynamicType == TypeAiSessions) return TimeSpan.FromSeconds(60);
             var secs = int.TryParse(Param(b, "interval"), NumberStyles.Integer, CultureInfo.InvariantCulture, out var s) ? s : 60;
             return TimeSpan.FromSeconds(Math.Clamp(secs, 5, 24 * 3600));
         }
@@ -228,6 +240,9 @@ namespace DroidDeck.Services
                     TypeNotifications => await NotificationsAsync(Param(b, "app")),
                     TypeAiUsage => await AiUsageAsync(Param(b, "providers", ""), Param(b, "provider", AiUsageService.Claude),
                         Param(b, "show", "plan"), Param(b, "litellm_url", Param(b, "url", "")), Param(b, "freellmapi_url", Param(b, "url", ""))),
+                    TypeAiSessions => await AiSessionsAsync(Param(b, "provider")),
+                    TypeWebsiteStatus => await WebsiteStatusAsync(Param(b, "url")),
+                    TypeCalendar => await CalendarAsync(Param(b, "url")),
                     _ => null,
                 };
                 if (value == null) return;
@@ -290,6 +305,61 @@ namespace DroidDeck.Services
                     Mode = s.Mode,
                     Rows = s.Rows.ToList(),
                     ErrorText = s.Error,
+                }).ToList(),
+            };
+        }
+
+        // ---- Sessoes de IA ----
+
+        private async Task<InfoValue> AiSessionsAsync(string provider = "")
+        {
+            var sessions = await _aiSessions.SessionsAsync(
+                string.IsNullOrWhiteSpace(provider) ? null : provider);
+            return new InfoValue
+            {
+                Rows = sessions.Select(s => new InfoRow
+                {
+                    Key = s.Provider,
+                    Text = s.Title,
+                    Sub = s.Model,
+                    Count = s.Tokens,
+                    ResetsAt = s.Updated,
+                    Active = s.Active,
+                }).ToList(),
+            };
+        }
+
+        // ---- Site e calendario ----
+
+        private async Task<InfoValue> WebsiteStatusAsync(string url)
+        {
+            var st = await _website.CheckAsync(url);
+            return new InfoValue
+            {
+                Rows = new()
+                {
+                    new InfoRow
+                    {
+                        Key = "site",
+                        Percent = st.Up ? 100 : 0,
+                        Count = st.Ms,
+                        Text = st.Code?.ToString(),
+                        ResetsAt = st.CheckedAt,
+                    },
+                },
+            };
+        }
+
+        private async Task<InfoValue> CalendarAsync(string url)
+        {
+            var events = await _website.UpcomingAsync(url);
+            return new InfoValue
+            {
+                Rows = events.Select(e => new InfoRow
+                {
+                    Key = "event",
+                    Text = e.Summary,
+                    ResetsAt = e.Start,
                 }).ToList(),
             };
         }

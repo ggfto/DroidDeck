@@ -30,5 +30,5 @@ There's no secret to keep: DroidDeck uses the PKCE flow. The token is stored enc
 | Show what's playing | Cover, track and artist (tapping plays/pauses) |
 
 - The state is checked every 3 seconds while a phone is connected and the deck has a Spotify button.
-- Commands go to the active Spotify device (PC, phone, speaker...). With nothing playing, Spotify
-  answers that there's no active device: press play in it once.
+- Commands go to the active Spotify device (PC, phone, speaker...). When you tap play/pause and
+  no device is active, DroidDeck transfers playback to a known device and plays.

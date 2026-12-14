@@ -12,6 +12,16 @@ namespace DroidDeck.Models
         public float NetDownKBps { get; set; }
         public float GpuUsage { get; set; }
 
+        /// <summary>Ping até o gateway em ms; null quando não respondeu na última tentativa.</summary>
+        public double? PingMs { get; set; }
+
+        // Históricos para o app desenhar as barrinhas: uma amostra por tick (1 s), máx. 60.
+        public List<double> CpuHistory { get; set; } = new();
+        public List<double> GpuHistory { get; set; } = new();
+        public List<double> RamHistory { get; set; } = new();
+        public List<double> NetDownHistory { get; set; } = new();
+        public List<double> NetUpHistory { get; set; } = new();
+
         /// <summary>Unidades de disco fixas do PC (atualiza a cada 30 s).</summary>
         public List<DiskStat> Disks { get; set; } = new();
     }

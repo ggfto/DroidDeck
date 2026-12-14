@@ -30,6 +30,8 @@ Gauges change colour with load: **green** up to 60 %, **orange** above 60 %, **r
   phone is connected.
 - GPU usage comes from Windows performance counters and needs a reasonably recent graphics driver.
   It shows 0 % when unavailable.
+- The **Chart** style (CPU, memory and GPU) draws the last minute's line. The network monitor also
+  shows the ping to the gateway when it answers.
 
 ## Information
 
@@ -37,7 +39,12 @@ Gauges change colour with load: **green** up to 60 %, **orange** above 60 %, **r
 |---|---|---|
 | **Clock** | The phone's time and date. | 24-hour, seconds, date. |
 | **Weather** | Temperature and a weather icon, from [Open-Meteo](https://open-meteo.com) (no account). Updates every 15 min. | City; Fahrenheit. |
-| **Now playing** | Cover, track and artist of what's playing in Windows (Spotify, browser, players). | — |
+| **Now playing** | Cover, track and artist of what's playing in Windows (Spotify, browser, players). | Tap toggles play/pause (can be turned off in the editor) |
+| **AI sessions** | Recent Claude Code, Codex and OpenCode sessions on this PC: folder, model, tokens and how long ago; the running one gets a green dot. | Filter by tool |
+| **Site status** | Whether the site answered, the HTTP code and latency (green/red dot). | Site address |
+| **Calendar** | Upcoming events from a public .ics calendar. | Calendar address (ICS) |
+| **Notes** | A short text edited in the configurator (the first lines on the button). | Text |
+| **Checklist** | A list of items (`[x]` done) edited in the configurator. | Items (one per line) |
 | **Command output (PC)** | What a `cmd` command prints. | Command, template, interval. |
 | **URL value (PC)** | An address's response, or one field of its JSON. | URL, JSON field, template, interval. |
 | **Windows notifications** | A bell with the number of notifications in the Windows notification center. Updates every 3 s. | Only from app (optional). |

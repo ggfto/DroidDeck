@@ -43,10 +43,15 @@ class InfoSection extends StatelessWidget {
     'volume_slider': 'Controle deslizante (volume, brilho, música)',
     'notifications': 'Notificações do Windows',
     'ai_usage': 'Uso de IA (Claude, Codex, OpenCode, LiteLLM, FreeLLMAPI)',
+    'ai_sessions': 'Sessões de IA',
+    'website_status': 'Status do site',
+    'calendar': 'Calendário',
+    'notes': 'Notas',
+    'checklist': 'Checklist',
   };
 
   /// Comando e URL rodam no PC: como os atalhos, só mudam no configurador.
-  static const privileged = {'command', 'url'};
+  static const privileged = {'command', 'url', 'website_status', 'calendar'};
 
   bool get _locked => remote && privileged.contains(savedType);
 
@@ -160,6 +165,7 @@ class InfoSection extends StatelessWidget {
           segments: [
             ButtonSegment(value: 'ring', label: Text(tr('Anel')), icon: const Icon(Icons.donut_large)),
             ButtonSegment(value: 'bars', label: Text(tr('Barra')), icon: const Icon(Icons.align_horizontal_left)),
+            ButtonSegment(value: 'chart', label: Text(tr('Gráfico')), icon: const Icon(Icons.show_chart)),
           ],
           selected: {_p('style', 'ring')},
           onSelectionChanged: (v) => _set('style', v.first == 'ring' ? '' : v.first),
@@ -417,6 +423,56 @@ class InfoSection extends StatelessWidget {
               style: TextStyle(fontSize: 12, color: Colors.grey[500]),
             ),
           ),
+        ];
+      case 'ai_sessions':
+        final agent = _p('provider');
+        return [
+          Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: DropdownButtonFormField<String>(
+              key: ValueKey('ai_sessions_agent_$agent'),
+              initialValue: agent,
+              decoration: InputDecoration(
+                labelText: tr('Ferramenta'),
+                border: const OutlineInputBorder(),
+              ),
+              items: [
+                DropdownMenuItem(value: '', child: Text(tr('Todas as ferramentas'))),
+                const DropdownMenuItem(value: 'claude', child: Text('Claude (Claude Code)')),
+                const DropdownMenuItem(value: 'codex', child: Text('Codex (OpenAI)')),
+                const DropdownMenuItem(value: 'opencode', child: Text('OpenCode')),
+              ],
+              onChanged: (v) => _set('provider', v ?? ''),
+            ),
+          ),
+          _note(tr('Sessões recentes do Claude Code, Codex e OpenCode neste PC (modelo, tokens e última atividade).')),
+        ];
+      case 'website_status':
+        return [
+          _field('url', tr('Endereço do site'),
+              hint: 'https://exemplo.com',
+              help: tr('O PC consulta o endereço a cada minuto.')),
+        ];
+      case 'calendar':
+        return [
+          _field('url', tr('Endereço do calendário (ICS)'),
+              hint: 'https://.../basic.ics',
+              help: tr('Link público de exportação .ics (Google Agenda, iCloud, Outlook).')),
+        ];
+      case 'notes':
+        return [
+          _field('text', tr('Texto'), maxLines: 5),
+        ];
+      case 'checklist':
+        return [
+          _field('items', tr('Itens (um por linha)'),
+              maxLines: 6,
+              help: tr('Comece com [x] os itens já feitos.')),
+        ];
+      case 'now_playing':
+        return [
+          _switch('tapToggle', tr('Ao tocar, alternar play/pause'), true),
+          _note(tr('Com ação de mídia de play/pause (ou nenhuma ação), o toque alterna play/pause.')),
         ];
       default:
         return const [];

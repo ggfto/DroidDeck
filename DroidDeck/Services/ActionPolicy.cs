@@ -27,7 +27,7 @@ namespace DroidDeck.Services
     public static class ActionPolicy
     {
         private static readonly HashSet<string> PrivilegedTypes =
-            new(StringComparer.OrdinalIgnoreCase) { "launchapp", "launch_app", "activatewindow", "hotkey", "key", "keyboard_key", "send_key", "http", "script", "network", "plugin" };
+            new(StringComparer.OrdinalIgnoreCase) { "launchapp", "launch_app", "activatewindow", "hotkey", "key", "keyboard_key", "send_key", "http", "script", "network", "plugin", "process" };
 
         private static readonly JsonSerializerOptions JsonOpts = new() { PropertyNameCaseInsensitive = true };
 
@@ -93,7 +93,7 @@ namespace DroidDeck.Services
 
         /// <summary>Tipos de botao de informacao que executam algo no PC.</summary>
         private static readonly HashSet<string> PrivilegedInfoTypes =
-            new(StringComparer.OrdinalIgnoreCase) { "command", "url" };
+            new(StringComparer.OrdinalIgnoreCase) { "command", "url", "website_status", "calendar" };
 
         public static bool IsPrivilegedInfo(DeckButton button) =>
             PrivilegedInfoTypes.Contains(button.DynamicType ?? "");

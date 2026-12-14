@@ -31,6 +31,8 @@ Os medidores mudam de cor conforme a carga: **verde** até 60 %, **laranja** aci
   coletá-los quando nenhum celular está conectado.
 - O uso da GPU vem dos contadores de desempenho do Windows e exige um driver de vídeo razoavelmente
   recente. Quando não está disponível, aparece 0 %.
+- O estilo **Gráfico** (CPU, memória e GPU) desenha a linha do último minuto. A rede mostra também
+  o ping até o gateway quando ele responde.
 
 ## Informação
 
@@ -38,7 +40,12 @@ Os medidores mudam de cor conforme a carga: **verde** até 60 %, **laranja** aci
 |---|---|---|
 | **Relógio** | Hora e data do celular. | 24 horas, segundos, data. |
 | **Clima** | Temperatura e ícone do tempo, pelo [Open-Meteo](https://open-meteo.com) (sem conta). Atualiza a cada 15 min. | Cidade; Fahrenheit. |
-| **Tocando agora** | Capa, faixa e artista do que toca no Windows (Spotify, navegador, players). | — |
+| **Tocando agora** | Capa, faixa e artista do que toca no Windows (Spotify, navegador, players). | Toque alterna play/pause (dá pra desligar no editor) |
+| **Sessões de IA** | Sessões recentes do Claude Code, Codex e OpenCode neste PC: pasta, modelo, tokens e há quanto tempo; a em andamento ganha pontinho verde. | Filtrar por ferramenta |
+| **Status do site** | Se o site respondeu, o código HTTP e a latência (ponto verde/vermelho). | Endereço do site |
+| **Calendário** | Os próximos eventos de um calendário .ics público. | Endereço do calendário (ICS) |
+| **Notas** | Um texto curto editado no configurador (as primeiras linhas no botão). | Texto |
+| **Checklist** | Lista de itens (`[x]` feitos) editada no configurador. | Itens (um por linha) |
 | **Saída de um comando (PC)** | O que um comando do `cmd` escreve. | Comando, modelo, intervalo. |
 | **Valor de uma URL (PC)** | A resposta de um endereço, ou um campo do JSON dela. | URL, campo do JSON, modelo, intervalo. |
 | **Notificações do Windows** | Um sino com o número de notificações na central de notificações do Windows. Atualiza a cada 3 s. | Só do app (opcional). |

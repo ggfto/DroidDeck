@@ -206,6 +206,65 @@ class UsageBar extends StatelessWidget {
   }
 }
 
+/// Linha do histórico recente (últimos 60 s): área preenchida sob a linha, sem eixos nem rótulos.
+class Sparkline extends StatelessWidget {
+  final List<double> values;
+  final Color color;
+
+  const Sparkline({super.key, required this.values, required this.color});
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 30,
+      child: CustomPaint(size: Size.infinite, painter: _SparklinePainter(values, color)),
+    );
+  }
+}
+
+class _SparklinePainter extends CustomPainter {
+  final List<double> values;
+  final Color color;
+
+  const _SparklinePainter(this.values, this.color);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (values.isEmpty || size.width <= 0 || size.height <= 0) return;
+    final maxV = values.fold<double>(0, (m, v) => v > m ? v : m);
+    final top = maxV > 0 ? maxV : 1.0;
+    Path line() {
+      final path = Path();
+      for (var i = 0; i < values.length; i++) {
+        final x = values.length == 1 ? size.width : i * size.width / (values.length - 1);
+        final y = size.height - 2 - (values[i] / top) * (size.height - 4);
+        if (i == 0) {
+          path.moveTo(x, y);
+        } else {
+          path.lineTo(x, y);
+        }
+      }
+      return path;
+    }
+
+    final area = Path.from(line())
+      ..lineTo(size.width, size.height)
+      ..lineTo(0, size.height)
+      ..close();
+    canvas.drawPath(area, Paint()..color = color.withValues(alpha: 0.25));
+    canvas.drawPath(
+        line(),
+        Paint()
+          ..color = color
+          ..strokeWidth = 2
+          ..style = PaintingStyle.stroke
+          ..strokeJoin = StrokeJoin.round);
+  }
+
+  @override
+  bool shouldRepaint(_SparklinePainter old) => old.values != values || old.color != color;
+}
+
 /// Tamanho em disco: "931 GB", "1,8 TB" (inglês: "1.8 TB").
 String formatBytes(num bytes) {
   const gb = 1024 * 1024 * 1024;

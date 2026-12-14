@@ -3,6 +3,7 @@ using DroidDeck.Actions.Providers;
 using DroidDeck.Integrations;
 using DroidDeck.Plugins;
 using DroidDeck.Services;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace DroidDeck
@@ -30,6 +31,9 @@ namespace DroidDeck
             services.AddSingleton<Lib.Input.MacroRecorder>();
             services.AddHostedSingleton<TimerService>();
             services.AddSingleton<AiUsageService>();
+            services.AddSingleton<AiSessionsService>();
+            services.AddSingleton<WebsiteStatusService>();
+            services.AddSingleton<AiPermissionBroker>(sp => new AiPermissionBroker(sp.GetRequiredService<IHubContext<DroidDeck.Hubs.DeckHub>>()));
             services.AddHostedSingleton<InfoService>();
             services.AddHostedSingleton<ForegroundWatcher>();
             services.AddHostedSingleton<Lib.UsbBridge>();
@@ -57,6 +61,7 @@ namespace DroidDeck
             services.AddSingleton<IActionProvider, SoundboardProvider>();
             services.AddSingleton<IActionProvider, TuyaProvider>();
             services.AddSingleton<IActionProvider, WindowsProvider>();
+            services.AddSingleton<IActionProvider, ProcessProvider>();
             services.AddSingleton<IActionProvider, HttpProvider>();
             services.AddSingleton<IActionProvider, NetworkProvider>();
             services.AddSingleton<IActionProvider, ScriptProvider>();

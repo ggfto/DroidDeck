@@ -112,6 +112,12 @@ Controla a sessão de mídia que o Windows mostra no overlay de mídia: Spotify,
 **Comando de mídia:** **Play / Pause** (padrão), **Próxima faixa**, **Faixa anterior**, **Parar**.
 Um botão de tocar/pausar troca o ícone ao vivo entre ▶ e ⏸.
 
+## Processos { #processes }
+
+Escolhe um processo da lista (nome e memória) e encerra ele no toque. É ação privilegiada:
+só nasce no configurador do PC. O processo é guardado pelo pid — se ele fechar e outro nascer
+com o mesmo pid, o botão encerra o outro.
+
 ## Mixer { #mixer }
 
 | Operação | Alvo: app | Alvo: dispositivo |

@@ -29,6 +29,12 @@ class SystemStats {
   final double netUp; // KB/s
   final double netDown; // KB/s
   final double gpuUsage; // % (0-100)
+  final double? pingMs; // ms até o gateway; null quando não respondeu
+  final List<double> cpuHistory; // amostras de 1 s (máx. 60), da mais antiga pra mais nova
+  final List<double> gpuHistory;
+  final List<double> ramHistory;
+  final List<double> netDownHistory; // KB/s
+  final List<double> netUpHistory; // KB/s
   final List<DiskStat> disks; // unidades fixas, em ordem de letra
 
   SystemStats({
@@ -39,6 +45,12 @@ class SystemStats {
     this.netUp = 0,
     this.netDown = 0,
     this.gpuUsage = 0,
+    this.pingMs,
+    this.cpuHistory = const [],
+    this.gpuHistory = const [],
+    this.ramHistory = const [],
+    this.netDownHistory = const [],
+    this.netUpHistory = const [],
     this.disks = const [],
   });
 
@@ -57,6 +69,27 @@ class SystemStats {
       return 0;
     }
 
+    // Como o parseDouble, mas preservando o "sem resposta" do ping: o que não é
+    // número (missing, null, texto inválido, bool) vira null, não 0.
+    double? parseNullableDouble(dynamic val) {
+      if (val == null) return null;
+      if (val is num) return val.toDouble();
+      if (val is String) return double.tryParse(val);
+      return null;
+    }
+
+    // Histórico defensivo: não-lista vira vazio e elemento que não é número é pulado
+    // (PC antigo sem o campo, ou payload inesperado, não pode derrubar o parse do resto).
+    List<double> parseHistory(dynamic val) {
+      if (val is! List) return const [];
+      final result = <double>[];
+      for (final item in val) {
+        final parsed = parseNullableDouble(item);
+        if (parsed != null) result.add(parsed);
+      }
+      return result;
+    }
+
     return SystemStats(
       cpuUsage: parseDouble(json['cpuUsage'] ?? json['CpuUsage']),
       ramUsage: parseDouble(json['ramUsage'] ?? json['RamUsage']),
@@ -65,6 +98,12 @@ class SystemStats {
       netUp: parseDouble(json['netUpKBps'] ?? json['NetUpKBps']),
       netDown: parseDouble(json['netDownKBps'] ?? json['NetDownKBps']),
       gpuUsage: parseDouble(json['gpuUsage'] ?? json['GpuUsage']),
+      pingMs: parseNullableDouble(json['pingMs'] ?? json['PingMs']),
+      cpuHistory: parseHistory(json['cpuHistory'] ?? json['CpuHistory']),
+      gpuHistory: parseHistory(json['gpuHistory'] ?? json['GpuHistory']),
+      ramHistory: parseHistory(json['ramHistory'] ?? json['RamHistory']),
+      netDownHistory: parseHistory(json['netDownHistory'] ?? json['NetDownHistory']),
+      netUpHistory: parseHistory(json['netUpHistory'] ?? json['NetUpHistory']),
       disks: ((json['disks'] ?? json['Disks']) as List? ?? const [])
           .whereType<Map>()
           .map((d) => DiskStat(
@@ -149,6 +188,9 @@ class SignalRService {
   // Estado dos demais provedores de ação (timers...), por evento SignalR. Os eventos
   // vêm do schema (stateEvent) e são assinados sob demanda via [listenState].
   final actionStates = signal<Map<String, Map<String, dynamic>>>({});
+
+  /// Aprovações de ferramentas de IA esperando resposta no celular (ver broker no PC).
+  final aiPermissions = signal<List<Map<String, dynamic>>>([]);
   final Set<String> _stateEvents = {
     // Botões de dois estados ligados e botões de informação (não vêm do schema).
     'ReceiveButtonToggles',
@@ -177,6 +219,19 @@ class SignalRService {
   void listenState(String event) {
     if (!_stateEvents.add(event)) return;
     _registerStateHandler(event);
+  }
+
+  /// Busca as aprovações pendentes (o aviso ao vivo cobre o normal; isto cobre o app que abriu no meio).
+  Future<void> refreshAiPermissions() async {
+    try {
+      final data = await Injector.get<DroidDeckClient>().getJson('/api/ai-permissions/pending');
+      if (data is Map && data['items'] is List) {
+        aiPermissions.value = [
+          for (final it in data['items'] as List)
+            if (it is Map) Map<String, dynamic>.from(it),
+        ];
+      }
+    } catch (_) {}
   }
 
   void _registerStateHandler(String event) {
@@ -446,6 +501,36 @@ class SignalRService {
           mediaPlaying.value = m['playing'] == true;
         } catch (e) {
           _logger.warning('Error parsing ReceiveMediaStatus: $e');
+        }
+      }
+    });
+
+    // Aprovação de IA pedida por hook/plugin no PC: entra na fila (a página mostra o diálogo).
+    _hubConnection?.on('ReceiveAiPermission', (arguments) {
+      if (arguments != null && arguments.isNotEmpty) {
+        try {
+          final req = Map<String, dynamic>.from(arguments[0] as Map);
+          aiPermissions.value = [
+            for (final p in aiPermissions.value)
+              if (p['id'] != req['id']) p,
+            req,
+          ];
+        } catch (e) {
+          _logger.warning('Error parsing ReceiveAiPermission: $e');
+        }
+      }
+    });
+
+    _hubConnection?.on('ReceiveAiPermissionResolved', (arguments) {
+      if (arguments != null && arguments.isNotEmpty) {
+        try {
+          final m = Map<String, dynamic>.from(arguments[0] as Map);
+          aiPermissions.value = [
+            for (final p in aiPermissions.value)
+              if (p['id'] != m['id']) p,
+          ];
+        } catch (e) {
+          _logger.warning('Error parsing ReceiveAiPermissionResolved: $e');
         }
       }
     });

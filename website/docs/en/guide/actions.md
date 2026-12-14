@@ -110,6 +110,12 @@ Controls the media session Windows is showing in its media overlay: Spotify, bro
 **Command:** **Play / Pause** (default), **Next track**, **Previous track**, **Stop**. A play/pause button switches its
 icon live between ▶ and ⏸.
 
+## Processes { #processes }
+
+Picks a process from the list (name and memory) and kills it on tap. It's a privileged action:
+it can only be created in the PC configurator. The process is stored by pid — if it closes and
+another one starts with the same pid, the button kills the other one.
+
 ## Mixer { #mixer }
 
 | Operation | App target | Device target |

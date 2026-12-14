@@ -11,6 +11,7 @@ using Xunit;
 
 namespace DroidDeck.Tests
 {
+    [Collection("AiUsageEnv")]
     public class AiUsageTests
     {
         [Fact]

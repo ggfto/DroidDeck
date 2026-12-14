@@ -7,6 +7,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
+using System.Net;
 using System.Net.NetworkInformation;
 using System.Runtime.InteropServices;
 using System.Threading;
@@ -37,6 +38,22 @@ namespace DroidDeck.Services
         private const int DiskEveryTicks = 30;
         private List<DiskStat>? _disks;
         private const int GpuRescanEveryTicks = 30;
+
+        // Históricos pro desenho das barras no app: uma amostra por tick (1 s), máx. 60 cada.
+        // Só andam com cliente conectado — sem cliente o loop sai antes e não computa nada.
+        internal const int HistoryMaxSamples = 60;
+        private readonly List<double> _cpuHistory = new();
+        private readonly List<double> _gpuHistory = new();
+        private readonly List<double> _ramHistory = new();
+        private readonly List<double> _netDownHistory = new();
+        private readonly List<double> _netUpHistory = new();
+
+        // Ping pro gateway a cada 5 ticks (5 s): ICMP a cada segundo era exagero e o
+        // instante atual vale entre uma tentativa e outra.
+        private const int PingEveryTicks = 5;
+        private const int PingTimeoutMs = 800;
+        private readonly Ping _ping = new();
+        private double? _pingMs;
 
         public SystemMonitorService(ILogger<SystemMonitorService> logger, IHubContext<DeckHub> hubContext, MediaControlService media)
         {
@@ -100,6 +117,17 @@ namespace DroidDeck.Services
                     }
 
                     var (netUp, netDown) = SampleNetwork();
+                    var gpu = SampleGpu();
+
+                    // Uma amostra por tick em cada histórico (o PushHistory corta no máx. 60).
+                    PushHistory(_cpuHistory, cpu);
+                    PushHistory(_gpuHistory, gpu);
+                    PushHistory(_ramHistory, ramLoad);
+                    PushHistory(_netDownHistory, netDown);
+                    PushHistory(_netUpHistory, netUp);
+
+                    if (tick % PingEveryTicks == 0)
+                        _pingMs = SamplePing();
 
                     var stats = new SystemStats
                     {
@@ -109,7 +137,15 @@ namespace DroidDeck.Services
                         RamUsage = ramLoad,
                         NetUpKBps = netUp,
                         NetDownKBps = netDown,
-                        GpuUsage = SampleGpu(),
+                        GpuUsage = gpu,
+                        PingMs = _pingMs,
+                        // Cópia: a lista viva continua andando nos próximos ticks, e o
+                        // envio deste stats não pode ver a lista mudar no meio.
+                        CpuHistory = _cpuHistory.ToList(),
+                        GpuHistory = _gpuHistory.ToList(),
+                        RamHistory = _ramHistory.ToList(),
+                        NetDownHistory = _netDownHistory.ToList(),
+                        NetUpHistory = _netUpHistory.ToList(),
                         Disks = tick % DiskEveryTicks == 0 || _disks == null ? (_disks = SampleDisks()) : _disks,
                     };
 
@@ -142,6 +178,41 @@ namespace DroidDeck.Services
             try { _cpuCounter?.Dispose(); } catch { }
             foreach (var c in _gpuCounters.Values) { try { c.Dispose(); } catch { } }
             _gpuCounters.Clear();
+            try { _ping.Dispose(); } catch { }
+        }
+
+        /// <summary>Acrescenta uma amostra ao histórico e descarta as mais antigas além do máx. 60.</summary>
+        internal static void PushHistory(List<double> history, double value)
+        {
+            history.Add(value);
+            if (history.Count > HistoryMaxSamples)
+                history.RemoveRange(0, history.Count - HistoryMaxSamples);
+        }
+
+        /// <summary>
+        /// Ping até o gateway padrão (primeiro endereço que não é loopback); sem gateway,
+        /// até o 8.8.8.8. Qualquer falha vira null — sem ping, o app mostra "sem resposta".
+        /// </summary>
+        private double? SamplePing()
+        {
+            try
+            {
+                IPAddress? gateway = null;
+                foreach (var nic in NetworkInterface.GetAllNetworkInterfaces())
+                {
+                    if (nic.OperationalStatus != OperationalStatus.Up) continue;
+                    var gw = nic.GetIPProperties().GatewayAddresses
+                        .FirstOrDefault(g => !IPAddress.IsLoopback(g.Address));
+                    if (gw != null) { gateway = gw.Address; break; }
+                }
+                var target = gateway ?? IPAddress.Parse("8.8.8.8");
+                var reply = _ping.Send(target, PingTimeoutMs);
+                return reply.Status == IPStatus.Success ? reply.RoundtripTime : null;
+            }
+            catch
+            {
+                return null;
+            }
         }
 
         /// <summary>Unidades fixas prontas (HD/SSD; pendrive e rede ficam de fora), em ordem de letra.</summary>

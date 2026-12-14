@@ -29,5 +29,5 @@ Não há segredo para guardar: o DroidDeck usa o fluxo PKCE. O token fica cifrad
 | Mostrar o que está tocando | Capa, faixa e artista (o toque pausa/toca) |
 
 - O estado é consultado a cada 3 segundos enquanto há celular conectado e botão de Spotify no deck.
-- Os comandos vão para o aparelho ativo no Spotify (PC, celular, caixa...). Sem nenhum tocando, o
-  Spotify responde que não há aparelho ativo: dê play nele uma vez.
+- Os comandos vão para o aparelho ativo no Spotify (PC, celular, caixa...). Ao tocar, se nenhum
+  aparelho estiver ativo, o DroidDeck transfere o playback para um aparelho conhecido e toca.

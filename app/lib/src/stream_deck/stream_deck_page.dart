@@ -65,6 +65,8 @@ class _StreamDeckPageState extends State<StreamDeckPage> {
   void Function()? _pluginSwitchCleanup;
   void Function()? _reconnectCleanup;
   void Function()? _pageSyncCleanup;
+  void Function()? _aiPermCleanup;
+  bool _aiPermissionShowing = false;
 
   @override
   void initState() {
@@ -77,6 +79,19 @@ class _StreamDeckPageState extends State<StreamDeckPage> {
     // Sync ao vivo: recarrega os perfis quando o backend avisa que o deck mudou
     // (ex.: alguém editou no configurador web do PC).
     final signalR = Injector.get<SignalRService>();
+    signalR.refreshAiPermissions();
+    var lastAiPermId = '';
+    _aiPermCleanup = effect(() {
+      final pending = signalR.aiPermissions.value;
+      if (pending.isEmpty) return;
+      final first = pending.first;
+      final id = '${first['id'] ?? ''}';
+      if (id.isEmpty || id == lastAiPermId) return;
+      lastAiPermId = id;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _showAiPermission(first);
+      });
+    });
     var lastSeen = signalR.deckUpdated.value;
     _deckSyncCleanup = effect(() {
       final v = signalR.deckUpdated.value;
@@ -211,6 +226,7 @@ class _StreamDeckPageState extends State<StreamDeckPage> {
     _autoProfileCleanup?.call();
     _reconnectCleanup?.call();
     _deckSyncCleanup?.call();
+    _aiPermCleanup?.call();
     _pageController.dispose();
     super.dispose();
   }
@@ -222,6 +238,45 @@ class _StreamDeckPageState extends State<StreamDeckPage> {
     } catch (_) {
       return null;
     }
+  }
+
+  /// Aprovação de ferramenta de IA pedida no PC: mostra o diálogo e devolve a resposta.
+  Future<void> _showAiPermission(Map<String, dynamic> req) async {
+    if (_aiPermissionShowing) return;
+    _aiPermissionShowing = true;
+    final id = '${req['id'] ?? ''}';
+    final provider = '${req['provider'] ?? ''}';
+    final tool = '${req['tool'] ?? ''}';
+    final summary = '${req['summary'] ?? ''}';
+    final decision = await showDialog<String>(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => AlertDialog(
+        title: Text(tr('Aprovação de IA')),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('$provider · $tool', style: const TextStyle(fontWeight: FontWeight.w600)),
+            const SizedBox(height: 8),
+            Text(summary),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, 'deny'), child: Text(tr('Negar'))),
+          if (provider == 'opencode')
+            TextButton(
+                onPressed: () => Navigator.pop(context, 'always'), child: Text(tr('Permitir sempre'))),
+          FilledButton(onPressed: () => Navigator.pop(context, 'allow'), child: Text(tr('Permitir'))),
+        ],
+      ),
+    );
+    _aiPermissionShowing = false;
+    if (decision == null || id.isEmpty) return;
+    try {
+      await Injector.get<DroidDeckClient>()
+          .postJson('/api/ai-permissions/$id/respond', {'decision': decision});
+    } catch (_) {}
   }
 
   /// Trata um gesto: abre pasta (open_profile), volta (back) ou executa a ação.

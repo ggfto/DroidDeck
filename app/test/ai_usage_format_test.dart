@@ -27,6 +27,20 @@ void main() {
     expect(freePercent(135), 0);
   });
 
+  test('nowPlayingTapToggles só sem outra ação de mídia no toque', () {
+    bool t(String? action, String? cmd, [Map<String, String> p = const {}]) =>
+        nowPlayingTapToggles('now_playing', action, cmd, p);
+    expect(t(null, null), isTrue);
+    expect(t('none', null), isTrue);
+    expect(t('media', 'pause'), isTrue);
+    expect(t('media', 'play'), isTrue);
+    expect(t('media', 'playpause'), isTrue);
+    expect(t('media', 'next'), isFalse);
+    expect(t('open_app', null), isFalse);
+    expect(t(null, null, {'tapToggle': 'false'}), isFalse);
+    expect(nowPlayingTapToggles('weather', null, null, const {}), isFalse);
+  });
+
   test('resetLabel mostra só a hora hoje e o dia nos outros', () {
     final now = DateTime(2026, 10, 20, 15);
     expect(resetLabel(DateTime(2026, 10, 20, 17, 39, 59, 900), now: now), '17:40');
