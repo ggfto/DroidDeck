@@ -118,6 +118,27 @@ the **Tool** and what to show:
     Claude's limits come from an internal query, the same one Claude Code uses, with no public
     documentation. If Anthropic changes it, the button shows a warning; tokens keep working.
 
+### Approving AI tool actions { #ai-approvals }
+
+With the hook/plugin installed, when Claude Code or OpenCode asks for permission for a tool
+(running a command, editing a file outside the project...), the request shows up on the phone —
+a **Allow / Deny** dialog (plus **Always allow** on OpenCode) — and the sessions button gains a
+red badge with how many requests are waiting. No answer in 120 seconds means denied; with no
+phone connected, it denies right away.
+
+To turn it on (once):
+
+- **Claude Code**: copy `scripts/ai-permissions/claude-hook.py` from the repository somewhere
+  stable and register a `PermissionRequest` hook in `~/.claude/settings.json` pointing to it
+  (the script header has the full snippet, with `timeout` 180).
+- **OpenCode**: copy `scripts/ai-permissions/opencode-permission.js` to
+  `~/.config/opencode/plugins/droiddeck-permissions.js` and restart OpenCode.
+
+Requests only come in from this PC itself (loopback); answering requires the pairing key, like
+any button. In OpenCode's headless mode (`opencode run`) the core auto-rejects without waiting
+for the phone — approvals work in the interactive TUI and on the server. Codex doesn't have
+phone approvals yet (its sessions show on the button, but approving still happens in its terminal).
+
 ## Slider { #volume-slider }
 
 **Slider (volume, brightness, music)** turns the button into a fader: drag your finger on it to change

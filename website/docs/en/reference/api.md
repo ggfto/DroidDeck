@@ -122,6 +122,7 @@ its parameters (`fields[].key`), allowed values (`options`) and when each field 
 | GET | `Media/sessions` | Media sessions, with thumbnails. |
 | GET | `Media/sessions/{id}` | One session. |
 | POST | `Media/sessions/{id}/command` | `{command}`. |
+| POST | `Media/command` | `{command}` on the session that is playing (no id). |
 
 A profile is `{id, name, rows, columns, isDefault, buttons, autoSwitchApps}`; a button has `action`,
 `longPressAction` and `doubleTapAction` (each `{type, parameters}` or `null`). The privileged-action
@@ -130,8 +131,8 @@ rule applies to all three.
 Two-state buttons add `toggle` (bool), `activeAction` (run on the tap that turns it off),
 `activeLabel`, `activeIconName` and `activeIconBase64`. Info buttons use `dynamicType` (`cpu_monitor`,
 `memory_monitor`, `gpu_monitor`, `network_monitor`, `clock`, `weather`, `now_playing`, `command`,
-`url`, `notifications`, `volume_slider`, `ai_usage`) with `dynamicParameters` (`city`, `units`, `command`, `url`,
-`path`, `format`, `interval`, `app`, `target`…); `command` and `url` follow the privileged-action rule.
+`url`, `notifications`, `volume_slider`, `ai_usage`, `ai_sessions`, `website_status`, `calendar`, `notes`, `checklist`) with `dynamicParameters` (`city`, `units`, `command`, `url`,
+`path`, `format`, `interval`, `app`, `target`, `provider`, `providers`, `show`…); `command`, `url`, `website_status` and `calendar` follow the privileged-action rule.
 Large buttons add `columnSpan` and `rowSpan` (default 1; `row`/`column` is the top-left cell).
 
 | Method | Path | Description |
@@ -450,6 +451,15 @@ response:
 Responses follow the request's `Accept-Language`: with `en`, action types, field labels and error
 messages come in English.
 
+## System and AI approvals { #system-ai }
+
+| Method | Path | Description |
+|---|---|---|
+| GET | `/api/system/processes` | Processes for the kill action: `[{pid, name, memMb, cpuSeconds, value, label}]` (largest first, up to 30). |
+| POST | `/api/ai-permissions/request` | Asks for an approval and waits for the decision (up to 120 s). Local PC only (loopback with a local host), no key: the caller is the local hook/plugin. Body `{provider, tool, summary}`; returns `{decision}` (`allow`/`deny`/`always`). With no client connected, it denies right away. |
+| POST | `/api/ai-permissions/{id}/respond` | Answers a request by id (pairing key, like everything else). Body `{decision}`. `404` when nothing is waiting. |
+| GET | `/api/ai-permissions/pending` | `{items: [{id, provider, tool, summary, createdAt}]}`: requests waiting for an answer. |
+
 ## SignalR hub: `/deckHub` { #signalr-hub }
 
 Connect with `?access_token=<key>`. The hub only pushes events; commands go through REST. The
@@ -458,7 +468,7 @@ errors). The starting language comes from `?lang=pt|en|es` or, without it, from 
 
 | Event | Payload |
 |---|---|
-| `ReceiveSystemStats` | `{cpuUsage, ramUsage, ramTotal, ramAvailable, netUpKBps, netDownKBps, gpuUsage, disks}`: every second. `disks` is `[{name: "C:", label, totalBytes, freeBytes}]`, read every 30 s |
+| `ReceiveSystemStats` | `{cpuUsage, ramUsage, ramTotal, ramAvailable, netUpKBps, netDownKBps, gpuUsage, disks}`: every second. `disks` is `[{name: "C:", label, totalBytes, freeBytes}]`, read every 30 s; `pingMs` is the ms to the default gateway (or null) and `cpuHistory`/`gpuHistory`/`ramHistory`/`netDownHistory`/`netUpHistory` are the last 60 s of each measure |
 | `ReceiveMediaStatus` | `{playing}` |
 | `ReceiveMediaState` | `{sessionId, command, playing}` |
 | `ReceiveVolumeChange` | `{deviceId, type, data}` |
@@ -481,6 +491,8 @@ errors). The starting language comes from `?lang=pt|en|es` or, without it, from 
 | `ReceivePluginState`, `ReceivePluginLook`, `ReceivePluginFeedback` | Experimental, see [plugin live look](#plugin-look) |
 | `ReceivePluginProfile` | Experimental: `{plugin, profileId}`. A plugin asked to open one of [its profiles](../guide/plugins.md#bundled-profiles); a null `profileId` = go back to what was open, only if the last switch came from that plugin |
 | `ReceiveHomeAssistantState` | `{connected, entities: {id: {state, name, unit, brightness, color}}}`: entities used by buttons |
+| `ReceiveAiPermission` | `{id, provider, tool, summary, createdAt}`: AI approval request waiting for an answer |
+| `ReceiveAiPermissionResolved` | `{id, decision}` |
 | `ReceiveSpotifyState` | `{connected, account, playing, track, artist, liked, shuffle, repeat, volume, device, coverBase64}` |
 | `ReceiveTwitchState`, `ReceiveYouTubeState` | `{connected, account, live, viewers, title}` |
 

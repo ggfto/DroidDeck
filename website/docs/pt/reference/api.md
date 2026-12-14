@@ -122,6 +122,7 @@ com os parâmetros (`fields[].key`), os valores aceitos (`options`) e quando cad
 | GET | `Media/sessions` | Sessões de mídia, com miniaturas. |
 | GET | `Media/sessions/{id}` | Uma sessão. |
 | POST | `Media/sessions/{id}/command` | `{command}`. |
+| POST | `Media/command` | `{command}` na sessão que está tocando (sem id). |
 
 Um perfil é `{id, name, rows, columns, isDefault, buttons, autoSwitchApps}`; um botão tem `action`,
 `longPressAction` e `doubleTapAction` (cada um `{type, parameters}` ou `null`). A regra das ações
@@ -130,8 +131,8 @@ privilegiadas vale para os três.
 Botões de dois estados acrescentam `toggle` (bool), `activeAction` (roda no toque que desliga),
 `activeLabel`, `activeIconName` e `activeIconBase64`. Botões de informação usam `dynamicType`
 (`cpu_monitor`, `memory_monitor`, `gpu_monitor`, `network_monitor`, `clock`, `weather`, `now_playing`,
-`command`, `url`, `notifications`, `volume_slider`, `ai_usage`) com `dynamicParameters` (`city`, `units`,
-`command`, `url`, `path`, `format`, `interval`, `app`, `target`, `provider`, `show`…); `command` e `url` seguem a regra das
+`command`, `url`, `notifications`, `volume_slider`, `ai_usage`, `ai_sessions`, `website_status`, `calendar`, `notes`, `checklist`) com `dynamicParameters` (`city`, `units`,
+`command`, `url`, `path`, `format`, `interval`, `app`, `target`, `provider`, `providers`, `show`…); `command`, `url`, `website_status` e `calendar` seguem a regra das
 ações privilegiadas. Botões grandes acrescentam `columnSpan` e `rowSpan` (padrão 1; `row`/`column` é a
 casa do canto superior esquerdo).
 
@@ -451,6 +452,15 @@ dele, então um tipo de ação ou campo novo aparece aqui primeiro. Os textos se
 As respostas seguem o `Accept-Language` do pedido: com `en`, tipos de ação, rótulos dos campos e
 mensagens de erro vêm em inglês.
 
+## Sistema e aprovações de IA { #system-ai }
+
+| Método | Caminho | Descrição |
+|---|---|---|
+| GET | `/api/system/processes` | Processos para a ação de encerrar: `[{pid, name, memMb, cpuSeconds, value, label}]` (maiores primeiro, até 30). |
+| POST | `/api/ai-permissions/request` | Pede uma aprovação e espera a decisão (até 120 s). Só do próprio PC (loopback com host local), sem chave: quem chama é o hook/plugin local. Corpo `{provider, tool, summary}`; devolve `{decision}` (`allow`/`deny`/`always`). Sem cliente conectado, nega na hora. |
+| POST | `/api/ai-permissions/{id}/respond` | Responde um pedido pelo id (chave de pareamento, como o resto). Corpo `{decision}`. `404` se não houver pedido esperando. |
+| GET | `/api/ai-permissions/pending` | `{items: [{id, provider, tool, summary, createdAt}]}`: pedidos esperando resposta. |
+
 ## Hub SignalR: `/deckHub` { #signalr-hub }
 
 Conecte com `?access_token=<key>`. O hub só envia eventos; os comandos passam pelo REST. A exceção é
@@ -459,7 +469,7 @@ O idioma inicial vem de `?lang=pt|en|es` ou, sem ele, do `Accept-Language`.
 
 | Evento | Payload |
 |---|---|
-| `ReceiveSystemStats` | `{cpuUsage, ramUsage, ramTotal, ramAvailable, netUpKBps, netDownKBps, gpuUsage, disks}`: a cada segundo. `disks` é `[{name: "C:", label, totalBytes, freeBytes}]` e é lido a cada 30 s |
+| `ReceiveSystemStats` | `{cpuUsage, ramUsage, ramTotal, ramAvailable, netUpKBps, netDownKBps, gpuUsage, disks}`: a cada segundo. `disks` é `[{name: "C:", label, totalBytes, freeBytes}]` e é lido a cada 30 s; `pingMs` é o ms até o gateway padrão (ou nulo) e `cpuHistory`/`gpuHistory`/`ramHistory`/`netDownHistory`/`netUpHistory` são os últimos 60 s de cada medida |
 | `ReceiveMediaStatus` | `{playing}` |
 | `ReceiveMediaState` | `{sessionId, command, playing}` |
 | `ReceiveVolumeChange` | `{deviceId, type, data}` |
@@ -482,6 +492,8 @@ O idioma inicial vem de `?lang=pt|en|es` ou, sem ele, do `Accept-Language`.
 | `ReceivePluginState`, `ReceivePluginLook`, `ReceivePluginFeedback` | Experimental, veja [visual ao vivo dos plugins](#plugin-look) |
 | `ReceivePluginProfile` | Experimental: `{plugin, profileId}`. Um plugin pediu para abrir um [perfil dele](../guide/plugins.md#bundled-profiles); `profileId` nulo = voltar ao que estava aberto, só se a última troca veio desse plugin |
 | `ReceiveHomeAssistantState` | `{connected, entities: {id: {state, name, unit, brightness, color}}}`: entidades usadas nos botões |
+| `ReceiveAiPermission` | `{id, provider, tool, summary, createdAt}`: pedido de aprovação de IA esperando resposta |
+| `ReceiveAiPermissionResolved` | `{id, decision}` |
 | `ReceiveSpotifyState` | `{connected, account, playing, track, artist, liked, shuffle, repeat, volume, device, coverBase64}` |
 | `ReceiveTwitchState`, `ReceiveYouTubeState` | `{connected, account, live, viewers, title}` |
 

@@ -30,7 +30,9 @@ DroidDeck/
 - **Serviços**: `Services/` — o deck em si: `ActionExecutorService` (despacho por tipo),
   `ActionPolicy` (ações privilegiadas), `StreamDeckConfigService` (perfis), `ButtonToggleService`
   (dois estados), `InfoService` (botões de informação), `TimerService`, `ForegroundWatcher`,
-  `BackupService`, `SystemMonitorService` e os serviços de áudio e mídia.
+  `BackupService`, `SystemMonitorService`, `AiUsageService` (uso e sessões de IA),
+  `AiPermissionBroker` (aprovações de IA pelo celular) e `WebsiteStatusService` (status de
+  sites e calendário .ics), além dos serviços de áudio e mídia.
 - **Idioma**: `Lib/Localization.cs` — `L.T("…")` responde no idioma do pedido, lendo os mesmos `app/assets/i18n/*.json` do app (embutidos no executável); texto sem tradução sai em inglês.
 - **Descoberta**: `Lib/DiscoveryServer.cs` — responde no UDP 7573.
 - **Web estático**: o build web do Flutter é servido de `wwwroot/`.

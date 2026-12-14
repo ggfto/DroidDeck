@@ -120,6 +120,27 @@ Code, do Codex ou do OpenCode, e quanto já gastou nos seus gateways LiteLLM/Fre
     Os limites do Claude vêm de uma consulta interna, a mesma que o Claude Code usa, sem documentação
     pública. Se a Anthropic mudar, o botão passa a mostrar um aviso; os tokens continuam funcionando.
 
+### Aprovar ações de ferramentas de IA { #ai-approvals }
+
+Com o hook/plugin instalado, quando o Claude Code ou o OpenCode pedem permissão para uma
+ferramenta (rodar um comando, editar um arquivo fora do projeto...), o pedido aparece no celular
+— diálogo **Permitir / Negar** (e **Permitir sempre** no OpenCode) — e o botão de sessões ganha um
+selo vermelho com quantos pedidos estão esperando. Sem resposta em 120 segundos, nega; sem nenhum
+celular conectado, nega na hora.
+
+Para ligar (uma vez só):
+
+- **Claude Code**: copie `scripts/ai-permissions/claude-hook.py` do repositório para um lugar
+  estável e registre um hook `PermissionRequest` em `~/.claude/settings.json` apontando para ele
+  (o cabeçalho do script traz o trecho completo, com `timeout` 180).
+- **OpenCode**: copie `scripts/ai-permissions/opencode-permission.js` para
+  `~/.config/opencode/plugins/droiddeck-permissions.js` e reinicie o OpenCode.
+
+O pedido só entra pelo próprio PC (loopback); responder exige a chave de pareamento, como qualquer
+botão. No modo headless do OpenCode (`opencode run`) o núcleo auto-rejeita sem esperar o celular —
+a aprovação vale na TUI interativa e no servidor. O Codex ainda não tem aprovações pelo celular
+(as sessões dele aparecem no botão, mas aprovar continua no terminal dele).
+
 ## Controle deslizante { #volume-slider }
 
 O **Controle deslizante (volume, brilho, música)** transforma o botão num fader: arraste o dedo nele
