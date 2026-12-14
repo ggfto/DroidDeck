@@ -67,13 +67,14 @@ seconds. Clearing notifications on the PC lowers the number.
 
 ## AI usage { #ai-usage }
 
-**AI usage (Claude, Codex)** shows how much of Claude Code or Codex you've used. Pick the **Tool** and
-what to show:
+**AI usage (Claude, Codex, OpenCode, LiteLLM, FreeLLMAPI)** shows how much of Claude Code, Codex
+or OpenCode you've used, and how much you've spent on your own LiteLLM/FreeLLMAPI gateways. Pick
+the **Tool** and what to show:
 
 | Show | What appears | Where it comes from |
 |---|---|---|
-| **Plan limits** | One bar for the **5-hour** window and one for the **week**, with the percentage used. A taller button also shows when each one resets ("resets 17:40", "resets Mon 10:00"). | **Claude**: the same query Claude Code's `/usage` makes, with the login it saved on the PC. **Codex**: the latest limits Codex logged on the PC. |
-| **Tokens** | The total for **today** and the **last 7 days** ("187M", "7 days: 1.1B"). | The logs the tool keeps on the PC: `~/.claude/projects` and `~/.codex/sessions`. |
+| **Plan limits** | One bar for the **5-hour** window and one for the **week**, with the percentage used. A taller button also shows when each one resets ("resets 17:40", "resets Mon 10:00"). | **Claude**: the same query Claude Code's `/usage` makes, with the login it saved on the PC. **Codex**: the latest limits Codex logged on the PC. **LiteLLM**: the budget (USD) of the key saved on this PC. **FreeLLMAPI**: this month's tokens/requests against the keys' monthly caps. |
+| **Tokens** | The total for **today** and the **last 7 days** ("187M", "7 days: 1.1B"). | The logs the tool keeps on the PC: `~/.claude/projects` and `~/.codex/sessions`; **OpenCode**: its database at `~/.local/share/opencode/opencode.db`; **FreeLLMAPI**: the **month** total, not today/last 7 days. |
 
 - Tokens update every minute; Claude's limits every 5 minutes (Anthropic refuses frequent queries, and
   when it does the button keeps the last value and waits longer). The bars change color like the gauges: green, orange above 60 %, red above 85 %.
@@ -83,12 +84,28 @@ what to show:
   the week at 100 %. If you're spending too fast (the week would end above 110 %), the percentage turns
   **orange**; if you're leaving some unused (below 85 %), it turns **blue**. A taller button also shows the
   projection, like "ends at ~141%". The pace doesn't show in the first hours of the week.
+  In a taller button, each bar also shows how much is left free (100% minus what's used).
 - "Today" starts at the PC's midnight; "7 days" counts today and the six days before.
 - Claude Code must be installed and signed in on the PC running DroidDeck. DroidDeck **only reads** the
   login; it never renews it, so your session isn't kicked out. If it expires, the button asks you to
   open Claude Code. Only the percentages go from the PC to the phone.
 - Codex only updates its limits while it runs: the button shows the last value it logged.
-- Different folders: DroidDeck honors `CLAUDE_CONFIG_DIR` and `CODEX_HOME`.
+- **OpenCode** only shows **Tokens**: it has no plan window of its own — the limits belong to the
+  provider/model behind it (Anthropic, OpenAI, your own gateway...), not to OpenCode. Its tokens
+  come from its SQLite database (`~/.local/share/opencode/opencode.db`, `message` table), read
+  without writing anything to that database.
+- **LiteLLM and FreeLLMAPI** are queried at the button's address (defaults: LiteLLM at
+  `http://localhost:4000`, FreeLLMAPI at `http://localhost:3001`). The **key** is set in the
+  **Gateway key** field of the PC configurator itself: it stays encrypted on this PC only and
+  never goes to the phone (saving empty clears it). Or set `LITELLM_API_KEY`/`LITELLM_BASE_URL`
+  and `FREELLMAPI_API_KEY`/`FREELLMAPI_BASE_URL` in the environment. LiteLLM shows only the
+  dollar budget (with no cap on the key, you get the spend without a bar); FreeLLMAPI shows the month.
+- **Several tools in one button**: pick more than one under **Tool** — each gets its own section,
+  stacked (OpenCode always shows tokens and LiteLLM always the budget; the others follow the
+  chosen mode). If one fails (e.g. the Claude login expired), the error appears in its section
+  only, without hiding the others. A tall or wide button fits more sections.
+- Different folders: DroidDeck honors `CLAUDE_CONFIG_DIR` and `CODEX_HOME`; for OpenCode,
+  `OPENCODE_DB` (the database file) and `XDG_DATA_HOME`.
 
 !!! warning "Unofficial query"
     Claude's limits come from an internal query, the same one Claude Code uses, with no public

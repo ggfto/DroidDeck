@@ -160,6 +160,9 @@ class _InfoDeckButtonState extends State<InfoDeckButton> {
         ],
       );
     }
+    if (_type == 'ai_usage' && !error && v['sections'] is List) {
+      return _buildAiUsageSections((v['sections'] as List).whereType<Map>().toList());
+    }
     if (_type == 'ai_usage' && !error && v['rows'] is List) {
       return _buildAiUsage((v['rows'] as List).whereType<Map>().toList());
     }
@@ -208,16 +211,164 @@ class _InfoDeckButtonState extends State<InfoDeckButton> {
 
   // ---- Uso de IA ----
 
+  /// Vários provedores empilhados: uma seção por ferramenta, no modo dela (tokens ou barras).
+  /// O que não cabe na altura do botão fica de fora (a primeira sempre aparece).
+  Widget _buildAiUsageSections(List<Map> sections) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      child: LayoutBuilder(builder: (context, c) {
+        final fg = DeckTile.foregroundOf(context);
+        double heightOf(Map s) {
+          final rows = (s['rows'] as List?)?.length ?? 0;
+          return s['mode'] == 'tokens' ? 40 : 18 + rows * 21;
+        }
+
+        final shown = <Map>[];
+        var used = 0.0;
+        for (final s in sections) {
+          final h = heightOf(s);
+          if (shown.isNotEmpty && used + h > c.maxHeight - 4) break;
+          shown.add(s);
+          used += h;
+        }
+
+        int countOf(Map s, String key) =>
+            (((s['rows'] as List?) ?? const []).whereType<Map>().firstWhere(
+                    (r) => r['key'] == key, orElse: () => const {})['count'] as num?)
+                ?.toInt() ??
+            0;
+
+        Widget section(Map s) {
+          final name = aiProviderName('${s['provider'] ?? ''}');
+          final error = s['error'] as String?;
+          final rows = ((s['rows'] as List?) ?? const []).whereType<Map>().toList();
+          String rowName(String key) => switch (key) {
+                'session' => tr('5 horas'),
+                'budget' => tr('Orçamento'),
+                'month_tokens' => tr('Tokens no mês'),
+                'month_requests' => tr('Requisições no mês'),
+                _ => tr('Semana'),
+              };
+          Widget planRow(Map r) {
+            final pctRaw = (r['percent'] as num?)?.toDouble();
+            final count = (r['count'] as num?)?.toInt();
+            final valueText = r['text'] as String?;
+            return Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Row(children: [
+                    Expanded(
+                      child: Text(rowName('${r['key'] ?? ''}'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: 10, color: fg.withValues(alpha: 0.75))),
+                    ),
+                    Text(valueText ?? (pctRaw != null ? '${pctRaw.round()}%' : compactCount(count ?? 0)),
+                        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                  ]),
+                  if (pctRaw != null) ...[
+                    const SizedBox(height: 2),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(3),
+                      child: LinearProgressIndicator(
+                        value: (pctRaw / 100).clamp(0.0, 1.0),
+                        minHeight: 4,
+                        backgroundColor: fg.withValues(alpha: 0.12),
+                        valueColor: AlwaysStoppedAnimation(usageColor(pctRaw)),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            );
+          }
+
+          return Padding(
+            padding: const EdgeInsets.symmetric(vertical: 2),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(children: [
+                  Expanded(
+                    child: Text(name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: fg)),
+                  ),
+                  if (error == null && s['mode'] == 'tokens')
+                    Text(
+                        compactCount(s['provider'] == 'freellmapi'
+                            ? countOf(s, 'month_tokens')
+                            : countOf(s, 'today')),
+                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                ]),
+                if (error != null)
+                  Text(error,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 10, color: Colors.amber))
+                else if (s['mode'] == 'tokens')
+                  Text(
+                      s['provider'] == 'freellmapi'
+                          ? tr('{n} requisições no mês', {'n': compactCount(countOf(s, 'month_requests'))})
+                          : tr('7 dias: {n}', {'n': compactCount(countOf(s, 'week_tokens'))}),
+                      maxLines: 1,
+                      style: TextStyle(fontSize: 10, color: fg.withValues(alpha: 0.75)))
+                else
+                  for (final r in rows) planRow(r),
+              ],
+            ),
+          );
+        }
+
+        return Align(
+          alignment: Alignment.topCenter,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: SizedBox(
+              width: c.maxWidth,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [for (final s in shown) section(s)],
+              ),
+            ),
+          ),
+        );
+      }),
+    );
+  }
+
   /// Limites do plano (uma barra por janela, com a hora em que zera se couber) ou tokens de
   /// hoje e da semana. As linhas vêm do PC com chave e número; nome e formato são daqui.
   Widget _buildAiUsage(List<Map> rows) {
-    final provider = _params['provider'] == 'codex' ? 'Codex' : 'Claude';
+    final provider = aiProviderName(_params['provider']);
     final title = _label ?? provider;
-    if (_params['show'] == 'tokens') {
+    // OpenCode é sempre tokens (não tem janela de plano), mesmo em perfil antigo com show=plan.
+    if (_params['show'] == 'tokens' || _params['provider'] == 'opencode') {
       int count(String key) =>
           (rows.firstWhere((r) => r['key'] == key, orElse: () => const {})['count'] as num?)
               ?.toInt() ??
           0;
+      // FreeLLMAPI: acumulado do mês (tokens e requisições), não hoje/semana.
+      if (_params['provider'] == 'freellmapi') {
+        return Padding(
+          padding: const EdgeInsets.all(4),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              _small(title),
+              _big(compactCount(count('month_tokens'))),
+              _small(tr('no mês')),
+              const SizedBox(height: 2),
+              _small(tr('{n} requisições no mês', {'n': compactCount(count('month_requests'))}), alpha: 0.85),
+            ],
+          ),
+        );
+      }
       return Padding(
         padding: const EdgeInsets.all(4),
         child: Column(
@@ -236,9 +387,18 @@ class _InfoDeckButtonState extends State<InfoDeckButton> {
       final roomy = c.maxHeight >= 120;
       final fg = DeckTile.foregroundOf(context);
       Widget row(Map r) {
-        final pct = (r['percent'] as num?)?.toDouble() ?? 0;
+        final pctRaw = (r['percent'] as num?)?.toDouble();
+        final pct = pctRaw ?? 0;
+        final count = (r['count'] as num?)?.toInt();
+        final valueText = r['text'] as String?;
         final resets = DateTime.tryParse('${r['resetsAt'] ?? ''}')?.toLocal();
-        final name = r['key'] == 'session' ? tr('5 horas') : tr('Semana');
+        final name = switch (r['key']) {
+          'session' => tr('5 horas'),
+          'budget' => tr('Orçamento'),
+          'month_tokens' => tr('Tokens no mês'),
+          'month_requests' => tr('Requisições no mês'),
+          _ => tr('Semana'),
+        };
         // Semana: compara com o ritmo que fecharia a semana em 100%.
         final pace = r['key'] == 'week' && resets != null ? WeekPace.of(pct, resets) : null;
         final paceColor = switch (pace?.status) {
@@ -260,14 +420,16 @@ class _InfoDeckButtonState extends State<InfoDeckButton> {
                       style: TextStyle(fontSize: 10, color: fg.withValues(alpha: 0.75))),
                 ),
                 // Fora do ritmo, o número ganha a cor: laranja gastando rápido, azul sobrando.
-                Text('${pct.round()}%',
+                // Sem porcentagem (orçamento ou mês sem teto), vale o texto ou a contagem.
+                Text(valueText ?? (pctRaw != null ? '${pct.round()}%' : compactCount(count ?? 0)),
                     style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.bold,
                         color: pace == null || pace.status == PaceStatus.onTrack ? null : paceColor)),
               ]),
-              const SizedBox(height: 2),
-              LayoutBuilder(builder: (context, bar) {
+              if (pctRaw != null) ...[
+                const SizedBox(height: 2),
+                LayoutBuilder(builder: (context, bar) {
                 return Stack(clipBehavior: Clip.none, children: [
                   ClipRRect(
                     borderRadius: BorderRadius.circular(3),
@@ -286,8 +448,9 @@ class _InfoDeckButtonState extends State<InfoDeckButton> {
                       bottom: -2,
                       child: Container(width: 2, color: fg.withValues(alpha: 0.85)),
                     ),
-                ]);
-              }),
+                  ]);
+                }),
+              ],
               if (roomy && pace != null)
                 Padding(
                   padding: const EdgeInsets.only(top: 2),
@@ -303,6 +466,11 @@ class _InfoDeckButtonState extends State<InfoDeckButton> {
                 Padding(
                   padding: const EdgeInsets.only(top: 1),
                   child: _small(tr('zera {quando}', {'quando': resetLabel(resets)}), alpha: 0.6),
+                ),
+              if (roomy && pctRaw != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 1),
+                  child: _small(tr('{n}% livres', {'n': '${freePercent(pct)}'}), alpha: 0.6),
                 ),
             ],
           ),
@@ -412,12 +580,24 @@ IconData weatherIcon(int? code, bool isDay) {
   return Icons.cloud;
 }
 
+/// Quanto sobra livre de uma janela: 100% menos o usado (nunca abaixo de zero — há quem passe de 100%).
+int freePercent(double used) => (100 - used).round().clamp(0, 100);
+
 /// Cor da barra de uso: verde, laranja a partir de 60%, vermelho a partir de 85%.
 Color usageColor(double pct) {
   if (pct > 85) return Colors.redAccent;
   if (pct > 60) return Colors.orangeAccent;
   return Colors.greenAccent;
 }
+
+/// Nome da ferramenta de IA no título do botão; provider desconhecido cai no Claude, o padrão.
+String aiProviderName(String? provider) => switch (provider) {
+      'codex' => 'Codex',
+      'opencode' => 'OpenCode',
+      'litellm' => 'LiteLLM',
+      'freellmapi' => 'FreeLLMAPI',
+      _ => 'Claude',
+    };
 
 /// 1234 → "1,2 mil"; 3456789 → "3,5 mi" (inglês: "3.5M"; espanhol: "3,5 M").
 String compactCount(int n) {

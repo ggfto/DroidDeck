@@ -42,7 +42,7 @@ class InfoSection extends StatelessWidget {
     'url': 'Valor de uma URL (PC)',
     'volume_slider': 'Controle deslizante (volume, brilho, música)',
     'notifications': 'Notificações do Windows',
-    'ai_usage': 'Uso de IA (Claude, Codex)',
+    'ai_usage': 'Uso de IA (Claude, Codex, OpenCode, LiteLLM, FreeLLMAPI)',
   };
 
   /// Comando e URL rodam no PC: como os atalhos, só mudam no configurador.
@@ -247,44 +247,97 @@ class InfoSection extends StatelessWidget {
               help: tr('Parte do nome como aparece nas notificações do Windows. Vazio = todas.')),
         ];
       case 'ai_usage':
-        final provider = _p('provider', 'claude');
-        final show = _p('show', 'plan');
+        // Vários provedores no mesmo botão: a lista "providers" manda; o "provider" único é o de perfis antigos.
+        const known = ['claude', 'codex', 'opencode', 'litellm', 'freellmapi'];
+        const names = {
+          'claude': 'Claude',
+          'codex': 'Codex',
+          'opencode': 'OpenCode',
+          'litellm': 'LiteLLM',
+          'freellmapi': 'FreeLLMAPI',
+        };
+        final saved = (params['providers'] ?? params['provider'] ?? 'claude')
+            .split(',')
+            .map((e) => e.trim())
+            .toList();
+        final chosen = known.where(saved.contains).toList();
+        final selected = chosen.isEmpty ? ['claude'] : chosen;
+        final provider = selected.first;
+        final hasChoice = selected.any((p) => p == 'claude' || p == 'codex' || p == 'freellmapi');
+        // Com um provedor só, OpenCode é tokens e LiteLLM é o orçamento; com vários, o modo
+        // escolhido vale para os que têm escolha (o PC força o de cada um).
+        final show = selected.length == 1 && provider == 'opencode'
+            ? 'tokens'
+            : selected.length == 1 && provider == 'litellm'
+                ? 'plan'
+                : _p('show', 'plan');
+
+        void toggleProvider(String p, bool on) {
+          final next = [...selected];
+          if (on && !next.contains(p)) next.add(p);
+          if (!on) next.remove(p);
+          if (next.isEmpty) next.add('claude');
+          // Ordem estável = ordem conhecida, não a do clique.
+          final ordered = known.where(next.contains).toList();
+          onChanged(type, {...params, 'providers': ordered.join(','), 'provider': ordered.first});
+        }
         return [
           Padding(
             padding: const EdgeInsets.only(top: 12),
-            child: DropdownButtonFormField<String>(
-              key: ValueKey('ai_provider_$provider'),
-              initialValue: provider,
-              decoration: InputDecoration(
-                labelText: tr('Ferramenta'),
-                border: const OutlineInputBorder(),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(tr('Ferramenta'), style: TextStyle(fontSize: 12, color: Colors.grey[500])),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    for (final p in known)
+                      FilterChip(
+                        label: Text(names[p]!),
+                        selected: selected.contains(p),
+                        onSelected: (v) => toggleProvider(p, v),
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          if (hasChoice)
+            Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: SegmentedButton<String>(
+                segments: [
+                  ButtonSegment(value: 'plan', label: Text(tr('Limites do plano'))),
+                  ButtonSegment(value: 'tokens', label: Text(tr('Tokens'))),
+                ],
+                selected: {show},
+                onSelectionChanged: (v) => _set('show', v.first),
               ),
-              items: const [
-                DropdownMenuItem(value: 'claude', child: Text('Claude (Claude Code)')),
-                DropdownMenuItem(value: 'codex', child: Text('Codex (OpenAI)')),
-              ],
-              onChanged: (v) => _set('provider', v ?? 'claude'),
             ),
-          ),
-          Padding(
-            padding: const EdgeInsets.only(top: 12),
-            child: SegmentedButton<String>(
-              segments: [
-                ButtonSegment(value: 'plan', label: Text(tr('Limites do plano'))),
-                ButtonSegment(value: 'tokens', label: Text(tr('Tokens'))),
-              ],
-              selected: {show},
-              onSelectionChanged: (v) => _set('show', v.first),
-            ),
-          ),
-          _note(show == 'plan'
-              ? (provider == 'codex'
-                  ? tr('Quanto já foi usado da janela de 5 horas e da semana, pelo último registro '
-                      'do Codex neste PC. Atualiza quando o Codex roda.')
-                  : tr('Quanto já foi usado da janela de 5 horas e da semana, como no /usage. Usa '
-                      'o login do Claude Code deste PC; nada sai do PC além da consulta à Anthropic.'))
-              : tr('Tokens de hoje e dos últimos 7 dias, somados dos registros que a ferramenta '
-                  'guarda no PC (entrada, saída e cache).')),
+          for (final p in selected.where((p) => p == 'litellm' || p == 'freellmapi')) ...[
+            _field('${p}_url', tr('Endereço do gateway'),
+                hint: p == 'litellm' ? 'https://llm.exemplo.com' : 'http://localhost:3001',
+                help: tr('O padrão é o gateway local; troque pelo endereço do seu.')),
+            _GatewayKeyField(key: ValueKey('gwkey_$p'), provider: p, remote: remote),
+          ],
+          _note(selected.length > 1
+              ? tr('Cada ferramenta mostra do seu jeito: o OpenCode só tokens e o LiteLLM só o orçamento.')
+              : show == 'plan'
+              ? provider == 'litellm'
+                  ? tr('Quanto do orçamento em dólar já foi gasto no período, pela chave deste PC.')
+                  : provider == 'freellmapi'
+                      ? tr('Tokens e requisições do mês contra o teto mensal das chaves do gateway.')
+                      : provider == 'codex'
+                          ? tr('Quanto já foi usado da janela de 5 horas e da semana, pelo último registro '
+                              'do Codex neste PC. Atualiza quando o Codex roda.')
+                          : tr('Quanto já foi usado da janela de 5 horas e da semana, como no /usage. Usa '
+                              'o login do Claude Code deste PC; nada sai do PC além da consulta à Anthropic.')
+              : provider == 'freellmapi'
+                  ? tr('Tokens e requisições acumulados no mês, pelo gateway.')
+                  : tr('Tokens de hoje e dos últimos 7 dias, somados dos registros que a ferramenta '
+                      'guarda no PC (entrada, saída e cache).')),
         ];
       case 'volume_slider':
         final target = _p('target', 'output');
@@ -368,5 +421,103 @@ class InfoSection extends StatelessWidget {
       default:
         return const [];
     }
+  }
+}
+
+/// Chave do gateway (LiteLLM/FreeLLMAPI): fica cifrada só no PC, nunca nos parâmetros do
+/// botão (o perfil sincroniza com o celular). Salvar e apagar só no configurador do PC.
+class _GatewayKeyField extends StatefulWidget {
+  final String provider;
+  final bool remote;
+
+  const _GatewayKeyField({super.key, required this.provider, required this.remote});
+
+  @override
+  State<_GatewayKeyField> createState() => _GatewayKeyFieldState();
+}
+
+class _GatewayKeyFieldState extends State<_GatewayKeyField> {
+  final _ctrl = TextEditingController();
+  bool? _saved;
+  bool _busy = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    if (!widget.remote) _load();
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    try {
+      final data =
+          await Injector.get<DroidDeckClient>().getJson('/api/ai-usage/key?provider=${widget.provider}');
+      if (mounted) setState(() => _saved = data is Map && data['configured'] == true);
+    } catch (_) {
+      if (mounted) setState(() => _saved = false);
+    }
+  }
+
+  Future<void> _save() async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final data = await Injector.get<DroidDeckClient>().postJson('/api/ai-usage/key', {
+        'provider': widget.provider,
+        'key': _ctrl.text.trim(),
+      });
+      _ctrl.clear();
+      if (mounted) setState(() => _saved = data is Map && data['configured'] == true);
+    } catch (_) {
+      if (mounted) setState(() => _error = tr('Não consegui salvar a chave.'));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final hint = TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant);
+    if (widget.remote) {
+      return Padding(
+        padding: const EdgeInsets.only(top: 12),
+        child: Text(tr('A chave do gateway só pode ser cadastrada no configurador do PC.'), style: hint),
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          TextFormField(
+            controller: _ctrl,
+            obscureText: true,
+            decoration: InputDecoration(
+              labelText: tr('Chave do gateway'),
+              hintText: widget.provider == 'litellm' ? 'sk-...' : 'freellmapi-...',
+              border: const OutlineInputBorder(),
+              helperText: _error ??
+                  (_saved == true
+                      ? tr('Chave salva neste PC.')
+                      : tr('Fica salva só neste PC, cifrada. Salvar vazio apaga a salva.')),
+              helperMaxLines: 3,
+            ),
+          ),
+          const SizedBox(height: 8),
+          ElevatedButton(
+            onPressed: _busy ? null : _save,
+            child: Text(tr('Salvar chave neste PC')),
+          ),
+        ],
+      ),
+    );
   }
 }

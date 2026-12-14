@@ -10,6 +10,23 @@ void main() {
     expect(compactCount(2000000), '2 mi');
   });
 
+  test('aiProviderName nomeia cada ferramenta e cai no Claude', () {
+    expect(aiProviderName('claude'), 'Claude');
+    expect(aiProviderName('codex'), 'Codex');
+    expect(aiProviderName('opencode'), 'OpenCode');
+    expect(aiProviderName('litellm'), 'LiteLLM');
+    expect(aiProviderName('freellmapi'), 'FreeLLMAPI');
+    expect(aiProviderName(null), 'Claude');
+    expect(aiProviderName('outra'), 'Claude');
+  });
+
+  test('freePercent é o complemento do usado, sem passar de 100 nem abaixo de zero', () {
+    expect(freePercent(17), 83);
+    expect(freePercent(0), 100);
+    expect(freePercent(100), 0);
+    expect(freePercent(135), 0);
+  });
+
   test('resetLabel mostra só a hora hoje e o dia nos outros', () {
     final now = DateTime(2026, 10, 20, 15);
     expect(resetLabel(DateTime(2026, 10, 20, 17, 39, 59, 900), now: now), '17:40');

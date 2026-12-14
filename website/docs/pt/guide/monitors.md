@@ -68,13 +68,14 @@ alguns segundos. Limpar as notificações no PC diminui o número.
 
 ## Uso de IA { #ai-usage }
 
-**Uso de IA (Claude, Codex)** mostra quanto você usou do Claude Code ou do Codex. Escolha a
+**Uso de IA (Claude, Codex, OpenCode, LiteLLM, FreeLLMAPI)** mostra quanto você usou do Claude
+Code, do Codex ou do OpenCode, e quanto já gastou nos seus gateways LiteLLM/FreeLLMAPI. Escolha a
 **Ferramenta** e o que mostrar:
 
 | Mostrar | O que aparece | De onde vem |
 |---|---|---|
-| **Limites do plano** | Uma barra para a janela de **5 horas** e outra para a **semana**, com a porcentagem já usada. Em botão mais alto aparece também quando cada uma zera ("zera 17:40", "zera seg 10:00"). | **Claude**: a mesma consulta que o `/usage` do Claude Code faz, com o login que ele salvou no PC. **Codex**: o último registro de limites que o Codex gravou no PC. |
-| **Tokens** | O total de **hoje** e dos **últimos 7 dias** ("187 mi", "7 dias: 1,1 bi"). | Os registros que a ferramenta grava no PC: `~/.claude/projects` e `~/.codex/sessions`. |
+| **Limites do plano** | Uma barra para a janela de **5 horas** e outra para a **semana**, com a porcentagem já usada. Em botão mais alto aparece também quando cada uma zera ("zera 17:40", "zera seg 10:00"). | **Claude**: a mesma consulta que o `/usage` do Claude Code faz, com o login que ele salvou no PC. **Codex**: o último registro de limites que o Codex gravou no PC. **LiteLLM**: o orçamento (USD) da chave cadastrada neste PC. **FreeLLMAPI**: tokens e requisições do mês contra o teto mensal das chaves. |
+| **Tokens** | O total de **hoje** e dos **últimos 7 dias** ("187 mi", "7 dias: 1,1 bi"). | Os registros que a ferramenta grava no PC: `~/.claude/projects` e `~/.codex/sessions`; **OpenCode**: o banco `~/.local/share/opencode/opencode.db`; **FreeLLMAPI**: o acumulado do **mês**, não de hoje/semana. |
 
 - Os tokens atualizam a cada minuto; os limites do Claude, a cada 5 minutos (a Anthropic recusa consultas
   frequentes e, quando recusa, o botão mantém o último valor e espera mais). As barras mudam de cor como os medidores: verde, laranja acima de 60 %,
@@ -85,12 +86,28 @@ alguns segundos. Limpar as notificações no PC diminui o número.
   que termina a semana em 100 %. Se você está gastando rápido demais (a semana fecharia acima de 110 %),
   a porcentagem fica **laranja**; se está sobrando (abaixo de 85 %), fica **azul**. Em botão mais alto
   aparece a projeção, como "fecha em ~141%". Nas primeiras horas da semana o ritmo ainda não aparece.
+  Em botão alto, cada barra mostra ainda quanto sobra livre (100% menos o usado).
 - "Hoje" começa à meia-noite do PC; "7 dias" conta hoje e os seis dias anteriores.
 - O Claude Code precisa estar instalado e com login no PC onde o DroidDeck roda. O DroidDeck **só lê**
   o login; nunca o renova, para não derrubar a sua sessão. Se ele expirar, o botão pede para abrir o
   Claude Code. Nada além das porcentagens sai do PC para o celular.
 - O Codex só atualiza os limites quando roda: o botão mostra o último valor que ele gravou.
-- Pastas diferentes: o DroidDeck respeita `CLAUDE_CONFIG_DIR` e `CODEX_HOME`.
+- **OpenCode** só mostra **Tokens**: ele não tem janela de plano própria — quem limita é o
+  provedor/modelo usado por trás dele (Anthropic, OpenAI, um gateway próprio...), não o OpenCode.
+  Os tokens vêm do banco SQLite dele (`~/.local/share/opencode/opencode.db`, tabela `message`),
+  lido sem escrever nada nesse banco.
+- **LiteLLM e FreeLLMAPI** são consultados no endereço do botão (padrão: LiteLLM em
+  `http://localhost:4000`, FreeLLMAPI em `http://localhost:3001`). A **chave** é cadastrada no
+  campo **Chave do gateway** do próprio configurador: fica cifrada só neste PC e nunca vai para
+  o celular (salvar vazio apaga). Quem prefere ambiente também pode usar `LITELLM_API_KEY`/
+  `LITELLM_BASE_URL` e `FREELLMAPI_API_KEY`/`FREELLMAPI_BASE_URL`. O LiteLLM mostra só o
+  orçamento em dólar (sem teto na chave, aparece o gasto sem barra); o FreeLLMAPI mostra o mês.
+- **Várias ferramentas no mesmo botão**: dá pra marcar mais de uma em **Ferramenta** — cada uma
+  ganha sua seção, empilhadas (o OpenCode sempre em tokens e o LiteLLM sempre no orçamento; os
+  demais seguem o modo escolhido). Se uma falhar (ex.: o login do Claude expirou), o erro aparece
+  só na seção dela, sem esconder as outras. Botão alto ou largo comporta mais seções.
+- Pastas diferentes: o DroidDeck respeita `CLAUDE_CONFIG_DIR` e `CODEX_HOME`; para o OpenCode,
+  `OPENCODE_DB` (o arquivo do banco) e `XDG_DATA_HOME`.
 
 !!! warning "Consulta não oficial"
     Os limites do Claude vêm de uma consulta interna, a mesma que o Claude Code usa, sem documentação

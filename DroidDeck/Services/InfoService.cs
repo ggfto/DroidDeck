@@ -85,23 +85,38 @@ namespace DroidDeck.Services
             /// <summary>Uso de IA: uma linha por medida (o app escolhe o nome e formata o número).</summary>
             public List<InfoRow>? Rows { get; set; }
 
+            /// <summary>Uso de IA com vários provedores: uma seção por ferramenta (o app empilha).</summary>
+            public List<AiSection>? Sections { get; set; }
+
             public bool SameAs(InfoValue? o) =>
                 o != null && o.Text == Text && o.Sub == Sub && o.SubText?.Plain == SubText?.Plain && o.Code == Code && o.IsDay == IsDay && o.Error == Error
-                && RowsKey(o.Rows) == RowsKey(Rows);
+                && RowsKey(o.Rows) == RowsKey(Rows) && SectionsKey(o.Sections) == SectionsKey(Sections);
 
-            /// <summary>Copia com o SubText ja no idioma atual (L.Language).</summary>
-            public InfoValue Localized() => SubText == null ? this : new InfoValue
+            /// <summary>Copia com os textos traduzíveis já no idioma atual (L.Language).</summary>
+            public InfoValue Localized() => new InfoValue
             {
-                Text = Text, Sub = Short(SubText.ToString(), 60), Code = Code, IsDay = IsDay, Error = Error, Rows = Rows,
+                Text = Text,
+                Sub = SubText == null ? Sub : Short(SubText.ToString(), 60),
+                Code = Code, IsDay = IsDay, Error = Error, Rows = Rows,
+                Sections = Sections?.Select(s => new AiSection
+                {
+                    Provider = s.Provider, Mode = s.Mode, Rows = s.Rows,
+                    Error = s.ErrorText != null ? Short(s.ErrorText.ToString(), 60) : s.Error,
+                }).ToList(),
             };
 
             private static string RowsKey(List<InfoRow>? rows) =>
-                rows == null ? "" : string.Join(";", rows.Select(r => $"{r.Key}:{r.Percent}:{r.Count}:{r.ResetsAt}"));
+                rows == null ? "" : string.Join(";", rows.Select(r => $"{r.Key}:{r.Percent}:{r.Count}:{r.ResetsAt}:{r.Text}"));
+
+            private static string SectionsKey(List<AiSection>? sections) =>
+                sections == null ? "" : string.Join(";", sections.Select(s =>
+                    $"{s.Provider}:{s.Mode}:{RowsKey(s.Rows)}:{s.ErrorText?.Plain ?? s.Error}"));
         }
 
         /// <summary>
-        /// Key: "session" e "week" (limite do plano, com Percent e ResetsAt) ou "today" e "week_tokens"
-        /// (tokens, em Count).
+        /// Key: "session"/"week" (limite do plano), "today"/"week_tokens" (tokens em Count),
+        /// "budget" (orçamento do LiteLLM, com Text em USD) e "month_tokens"/"month_requests"
+        /// (FreeLLMAPI: Count com o total do mês e Percent quando há teto).
         /// </summary>
         public class InfoRow
         {
@@ -109,6 +124,22 @@ namespace DroidDeck.Services
             public double? Percent { get; set; }
             public long? Count { get; set; }
             public DateTimeOffset? ResetsAt { get; set; }
+            public string? Text { get; set; }
+        }
+
+        /// <summary>
+        /// Uma ferramenta dentro do botão multi-provider. Em erro, [ErrorText] guarda o motivo
+        /// (traduzido em Localized()); as outras seções continuam valendo.
+        /// </summary>
+        public class AiSection
+        {
+            public string Provider { get; set; } = "";
+            /// <summary>"plan" (barras) ou "tokens" (contagens).</summary>
+            public string Mode { get; set; } = "plan";
+            public List<InfoRow>? Rows { get; set; }
+            [System.Text.Json.Serialization.JsonIgnore]
+            public L.Text? ErrorText { get; set; }
+            public string? Error { get; set; }
         }
 
         public class NowPlayingInfo
@@ -195,7 +226,8 @@ namespace DroidDeck.Services
                     TypeCommand => Format(b, await RunCommandAsync(Param(b, "command"))),
                     TypeUrl => Format(b, await FetchUrlAsync(Param(b, "url"), Param(b, "path"))),
                     TypeNotifications => await NotificationsAsync(Param(b, "app")),
-                    TypeAiUsage => await AiUsageAsync(Param(b, "provider", AiUsageService.Claude), Param(b, "show", "plan")),
+                    TypeAiUsage => await AiUsageAsync(Param(b, "providers", ""), Param(b, "provider", AiUsageService.Claude),
+                        Param(b, "show", "plan"), Param(b, "litellm_url", Param(b, "url", "")), Param(b, "freellmapi_url", Param(b, "url", ""))),
                     _ => null,
                 };
                 if (value == null) return;
@@ -236,27 +268,30 @@ namespace DroidDeck.Services
 
         // ---- Uso de IA ----
 
-        private async Task<InfoValue> AiUsageAsync(string provider, string show)
+        private async Task<InfoValue> AiUsageAsync(string providersCsv, string provider, string show,
+            string liteLlmUrl = "", string freeLlmApiUrl = "")
         {
-            if (show == "tokens")
+            var providers = AiUsageService.ProvidersOf(providersCsv, provider);
+            var sections = await _ai.SectionsAsync(providers, show, liteLlmUrl, freeLlmApiUrl);
+            if (providers.Count == 1)
             {
-                var t = await _ai.TokensAsync(provider);
-                return new InfoValue
-                {
-                    Rows = new()
-                    {
-                        new InfoRow { Key = "today", Count = t.Today },
-                        new InfoRow { Key = "week_tokens", Count = t.Week },
-                    },
-                };
+                // Um provedor só: comportamento de sempre (erro vira o aviso do botão inteiro).
+                var only = sections[0];
+                if (only.Error != null) throw new LocalizedException(only.Error);
+                return new InfoValue { Rows = only.Rows.ToList() };
             }
-            var plan = await _ai.PlanAsync(provider);
-            var rows = new List<InfoRow>();
-            if (plan.Session != null)
-                rows.Add(new InfoRow { Key = "session", Percent = Math.Round(plan.Session.Percent), ResetsAt = plan.Session.ResetsAt });
-            if (plan.Week != null)
-                rows.Add(new InfoRow { Key = "week", Percent = Math.Round(plan.Week.Percent), ResetsAt = plan.Week.ResetsAt });
-            return new InfoValue { Rows = rows };
+            return new InfoValue
+            {
+                // Rows com a primeira seção: cliente antigo ao menos mostra uma ferramenta.
+                Rows = sections[0].Rows.ToList(),
+                Sections = sections.Select(s => new AiSection
+                {
+                    Provider = s.Provider,
+                    Mode = s.Mode,
+                    Rows = s.Rows.ToList(),
+                    ErrorText = s.Error,
+                }).ToList(),
+            };
         }
 
         // ---- Notificacoes do Windows ----

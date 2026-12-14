@@ -9,25 +9,38 @@ using System.Text;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.Data.Sqlite;
 using DroidDeck.Lib;
 
 namespace DroidDeck.Services
 {
     /// <summary>
     /// Uso de IA para o botão "Uso de IA": a porcentagem dos limites do plano (janela de 5 h e
-    /// semana) e os tokens de hoje e dos últimos 7 dias. Tudo sai do que as ferramentas já
-    /// guardam no PC; nada é enviado a terceiros.
+    /// semana), os tokens de hoje e dos últimos 7 dias e o uso de gateways próprios
+    /// (LiteLLM/FreeLLMAPI). Nada sai do PC além das consultas: as ferramentas locais são lidas do
+    /// disco e os gateways são os endereços configurados no botão, com a chave só neste PC. Um
+    /// botão pode empilhar várias ferramentas, uma seção por provedor (ver ProvidersOf).
     /// <list type="bullet">
     /// <item>Claude: limites pela mesma consulta que o /usage do Claude Code faz, com o login que ele
     /// salvou em ~/.claude/.credentials.json (só leitura: o login nunca é renovado daqui, para não
     /// derrubar o do Claude Code). Tokens pelos registros em ~/.claude/projects.</item>
     /// <item>Codex: limites e tokens pelos eventos token_count em ~/.codex/sessions.</item>
+    /// <item>OpenCode: tokens pelo banco SQLite dele (~/.local/share/opencode/opencode.db, tabela
+    /// message). Não há limites de plano: o OpenCode é um cliente e quem limita é o provedor
+    /// atrás dele.</item>
+    /// <item>LiteLLM: orçamento (USD) da chave pela consulta /key/info do gateway. Sem tokens:
+    /// o resumo da chave não conta tokens.</item>
+    /// <item>FreeLLMAPI: tokens e requisições do mês pela consulta /v1/usage do gateway, contra
+    /// o teto mensal das chaves quando houver.</item>
     /// </list>
     /// </summary>
     public class AiUsageService
     {
         public const string Claude = "claude";
         public const string Codex = "codex";
+        public const string Opencode = "opencode";
+        public const string LiteLlm = "litellm";
+        public const string FreeLlmApi = "freellmapi";
 
         private const string ClaudeUsageUrl = "https://api.anthropic.com/api/oauth/usage";
         // A Anthropic devolve 429 com facilidade (o próprio Claude Code também consulta):
@@ -54,6 +67,15 @@ namespace DroidDeck.Services
 
         public record Tokens(long Today, long Week);
 
+        /// <summary>Orçamento do LiteLLM no período: gasto (USD), teto (se houver) e quando zera.</summary>
+        public record Budget(double Spend, double? Max, DateTimeOffset? ResetsAt);
+
+        /// <summary>
+        /// Uso do mês no FreeLLMAPI: totais e a porcentagem contra o teto mensal das chaves
+        /// (null quando alguma chave não tem teto — aí não há porcentagem que faça sentido).
+        /// </summary>
+        public record MonthUsage(long Tokens, long Requests, double? TokensPercent, double? RequestsPercent, DateTimeOffset? ResetsAt);
+
         /// <summary>Uma linha lida de um registro: quando, quantos tokens e o id (para não contar repetido).</summary>
         public record Entry(DateTimeOffset At, long Tokens, string? Id, Plan? Plan = null);
 
@@ -67,10 +89,35 @@ namespace DroidDeck.Services
                 ? d
                 : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".codex");
 
+        /// <summary>
+        /// Banco do OpenCode: OPENCODE_DB manda no arquivo; senão XDG_DATA_HOME/opencode, com o
+        /// padrão ~/.local/share nas duas pontas (inclusive no Windows).
+        /// </summary>
+        public static string OpencodeDbPath =>
+            Environment.GetEnvironmentVariable("OPENCODE_DB") is { Length: > 0 } db
+                ? db
+                : Path.Combine(OpencodeDataHome(), "opencode.db");
+
+        private static string OpencodeDataHome()
+        {
+            var xdg = Environment.GetEnvironmentVariable("XDG_DATA_HOME");
+            var data = xdg is { Length: > 0 } ? xdg
+                : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".local", "share");
+            return Path.Combine(data, "opencode");
+        }
+
         // ---- Limites do plano ----
 
         public async Task<Plan> PlanAsync(string provider)
         {
+            if (provider == Opencode)
+                throw new LocalizedException("O OpenCode não tem limites de plano; mostre os tokens.");
+            // LiteLLM/FreeLLMAPI não passam por aqui: o InfoService consulta o gateway direto.
+            if (provider == LiteLlm)
+                throw new LocalizedException("O LiteLLM mostra o orçamento do gateway.");
+            if (provider == FreeLlmApi)
+                throw new LocalizedException("O FreeLLMAPI mostra o uso do mês do gateway.");
+
             if (provider == Codex)
             {
                 var plan = await Task.Run(() => _codexLogs.LatestPlan(Path.Combine(CodexDir, "sessions")));
@@ -186,15 +233,301 @@ namespace DroidDeck.Services
             return new Plan(Read("five_hour"), Read("seven_day"));
         }
 
+        // ---- Gateways próprios (LiteLLM e FreeLLMAPI) ----
+
+        private readonly object _gatewayGate = new();
+
+        private static string GatewayKeysPath => Path.Combine(AppPaths.LocalDir, "ai-usage-keys.json");
+
+        private static string DisplayName(string provider) => provider == FreeLlmApi ? "FreeLLMAPI" : "LiteLLM";
+
+        private static bool IsGateway(string provider) => provider == LiteLlm || provider == FreeLlmApi;
+
+        /// <summary>Chave do gateway: a cadastrada neste PC (arquivo cifrado) ou a variável de ambiente.</summary>
+        public string? GatewayKey(string provider)
+        {
+            lock (_gatewayGate)
+            {
+                var saved = LoadGatewayKeys();
+                if (saved.TryGetValue(provider, out var k) && !string.IsNullOrWhiteSpace(k)) return k.Trim();
+            }
+            var env = provider == FreeLlmApi ? "FREELLMAPI_API_KEY" : "LITELLM_API_KEY";
+            var fromEnv = Environment.GetEnvironmentVariable(env);
+            return string.IsNullOrWhiteSpace(fromEnv) ? null : fromEnv.Trim();
+        }
+
+        public bool HasGatewayKey(string provider) => IsGateway(provider) && GatewayKey(provider) != null;
+
+        /// <summary>Salva (ou apaga, com chave vazia) a chave do gateway — só o PC guarda isso, cifrado.</summary>
+        public void SaveGatewayKey(string provider, string? key)
+        {
+            if (!IsGateway(provider)) return;
+            lock (_gatewayGate)
+            {
+                var saved = LoadGatewayKeys();
+                if (string.IsNullOrWhiteSpace(key)) saved.Remove(provider);
+                else saved[provider] = key.Trim();
+                SecretFile.WriteAllText(GatewayKeysPath, JsonSerializer.Serialize(saved));
+            }
+        }
+
+        private Dictionary<string, string> LoadGatewayKeys()
+        {
+            // Chamado sempre com _gatewayGate segurando a trava.
+            try
+            {
+                if (!File.Exists(GatewayKeysPath)) return new Dictionary<string, string>();
+                return JsonSerializer.Deserialize<Dictionary<string, string>>(SecretFile.ReadAllText(GatewayKeysPath))
+                    ?? new Dictionary<string, string>();
+            }
+            catch { return new Dictionary<string, string>(); }
+        }
+
+        /// <summary>Endereço do gateway: o do botão, a variável de ambiente, ou o padrão local.</summary>
+        private static string GatewayUrl(string provider, string url)
+        {
+            var chosen = !string.IsNullOrWhiteSpace(url) ? url.Trim()
+                : Environment.GetEnvironmentVariable(provider == FreeLlmApi ? "FREELLMAPI_BASE_URL" : "LITELLM_BASE_URL");
+            if (string.IsNullOrWhiteSpace(chosen))
+                chosen = provider == FreeLlmApi ? "http://localhost:3001" : "http://localhost:4000";
+            chosen = chosen.Trim().TrimEnd('/');
+            if (!Uri.TryCreate(chosen, UriKind.Absolute, out var uri)
+                || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
+                throw new LocalizedException("O endereço do gateway não é válido.");
+            return chosen;
+        }
+
+        public async Task<Budget> BudgetAsync(string url = "") =>
+            ParseLitellmBudget(await FetchGatewayAsync(LiteLlm, GatewayUrl(LiteLlm, url), "/key/info"));
+
+        public async Task<MonthUsage> MonthAsync(string url = "") =>
+            ParseFreellmApiUsage(await FetchGatewayAsync(FreeLlmApi, GatewayUrl(FreeLlmApi, url), "/v1/usage"));
+
+        private async Task<string> FetchGatewayAsync(string provider, string baseUrl, string path)
+        {
+            var name = DisplayName(provider);
+            var key = GatewayKey(provider)
+                ?? throw new LocalizedException("Cadastre a chave do {name} neste PC para ver o uso.", ("name", name));
+            var client = _http.CreateClient();
+            client.Timeout = TimeSpan.FromSeconds(10);
+            using var req = new HttpRequestMessage(HttpMethod.Get, baseUrl + path);
+            req.Headers.TryAddWithoutValidation("Authorization", "Bearer " + key);
+            req.Headers.UserAgent.ParseAdd("DroidDeck");
+            HttpResponseMessage resp;
+            try { resp = await client.SendAsync(req); }
+            catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+            {
+                throw new LocalizedException("{name} não respondeu.", ("name", name));
+            }
+            using (resp)
+            {
+                if (resp.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
+                    throw new LocalizedException("{name} recusou a chave cadastrada.", ("name", name));
+                if (!resp.IsSuccessStatusCode)
+                    throw new LocalizedException("{name} não respondeu ({code}).", ("name", name), ("code", (int)resp.StatusCode));
+                return await resp.Content.ReadAsStringAsync();
+            }
+        }
+
+        /// <summary>Resposta do /key/info do LiteLLM: info.spend/max_budget/budget_reset_at (a raiz, nas versões antigas).</summary>
+        public static Budget ParseLitellmBudget(string json)
+        {
+            using var doc = JsonDocument.Parse(json);
+            var root = doc.RootElement;
+            var info = root.TryGetProperty("info", out var i) && i.ValueKind == JsonValueKind.Object ? i : root;
+            double Num(string k) => info.TryGetProperty(k, out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetDouble(out var d) ? d : 0;
+            double? max = info.TryGetProperty("max_budget", out var m) && m.ValueKind == JsonValueKind.Number && m.TryGetDouble(out var md) && md > 0 ? md : null;
+            DateTimeOffset? resets = null;
+            if (info.TryGetProperty("budget_reset_at", out var r) && r.ValueKind == JsonValueKind.String
+                && DateTimeOffset.TryParse(r.GetString(), CultureInfo.InvariantCulture, DateTimeStyles.None, out var at))
+                resets = at;
+            return new Budget(Num("spend"), max, resets);
+        }
+
+        /// <summary>Resposta do /v1/usage do FreeLLMAPI: totais do mês e tetos por chave em byKey.</summary>
+        public static MonthUsage ParseFreellmApiUsage(string json)
+        {
+            using var doc = JsonDocument.Parse(json);
+            var root = doc.RootElement;
+            long Num(string k) => root.TryGetProperty(k, out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetInt64(out var n) ? n : 0;
+            DateTimeOffset? resets = root.TryGetProperty("resetsAt", out var r) && r.ValueKind == JsonValueKind.String
+                && DateTimeOffset.TryParse(r.GetString(), CultureInfo.InvariantCulture, DateTimeStyles.None, out var at) ? at : null;
+
+            double? Percent(string capField, long total)
+            {
+                if (!root.TryGetProperty("byKey", out var byKey) || byKey.ValueKind != JsonValueKind.Array) return null;
+                long sumCaps = 0;
+                foreach (var key in byKey.EnumerateArray())
+                {
+                    // Uma chave sem teto (null) deixa o pool inteiro sem porcentagem.
+                    if (!key.TryGetProperty(capField, out var cap) || cap.ValueKind != JsonValueKind.Number) return null;
+                    sumCaps += cap.TryGetInt64(out var cn) ? cn : (long)cap.GetDouble();
+                }
+                return sumCaps > 0 ? total * 100.0 / sumCaps : null;
+            }
+
+            return new MonthUsage(Num("tokens"), Num("requests"),
+                Percent("tokenCap", Num("tokens")), Percent("requestCap", Num("requests")), resets);
+        }
+
         // ---- Tokens ----
 
-        public Task<Tokens> TokensAsync(string provider) => Task.Run(() =>
+        public async Task<Tokens> TokensAsync(string provider, string url = "")
         {
-            var entries = provider == Codex
-                ? _codexLogs.Entries(Path.Combine(CodexDir, "sessions"))
-                : _claudeLogs.Entries(Path.Combine(ClaudeDir, "projects"));
-            return Sum(entries, DateTimeOffset.Now);
-        });
+            // FreeLLMAPI não tem hoje/semana: o "tokens" dele é o acumulado do mês
+            // (Today = tokens no mês, Week = requisições no mês, só para reaproveitar o tipo).
+            if (provider == FreeLlmApi)
+            {
+                var m = await MonthAsync(url);
+                return new Tokens(m.Tokens, m.Requests);
+            }
+            if (provider == LiteLlm)
+                throw new LocalizedException("O LiteLLM não mostra tokens; mostre os limites.");
+
+            return await Task.Run(() =>
+            {
+                if (provider == Opencode) return Sum(OpencodeEntries(), DateTimeOffset.Now);
+                var entries = provider == Codex
+                    ? _codexLogs.Entries(Path.Combine(CodexDir, "sessions"))
+                    : _claudeLogs.Entries(Path.Combine(ClaudeDir, "projects"));
+                return Sum(entries, DateTimeOffset.Now);
+            });
+        }
+
+        /// <summary>Uma ferramenta resolvida do botão multi-provider: modo efetivo, linhas ou o erro dela.</summary>
+        public record AiSection(string Provider, string Mode, IReadOnlyList<InfoService.InfoRow> Rows, L.Text? Error = null);
+
+        /// <summary>
+        /// Provedores do botão: a lista "providers" (csv) manda; sem ela vale o "provider" único
+        /// de perfis antigos. Desconhecidos são ignorados, duplicados removidos; nada válido cai
+        /// no Claude, o padrão.
+        /// </summary>
+        public static List<string> ProvidersOf(string? providers, string? provider)
+        {
+            string[] known = { Claude, Codex, Opencode, LiteLlm, FreeLlmApi };
+            var list = new List<string>();
+            foreach (var p in (providers ?? "").Split(','))
+            {
+                var name = p.Trim().ToLowerInvariant();
+                if (name.Length > 0 && known.Contains(name) && !list.Contains(name)) list.Add(name);
+            }
+            if (list.Count == 0)
+            {
+                var single = (provider ?? "").Trim().ToLowerInvariant();
+                list.Add(known.Contains(single) ? single : Claude);
+            }
+            return list;
+        }
+
+        /// <summary>Modo efetivo de um provedor: OpenCode é sempre tokens; LiteLLM, sempre o orçamento.</summary>
+        private static string ModeOf(string provider, string show) =>
+            provider == LiteLlm ? "plan"
+            : provider == Opencode || show == "tokens" ? "tokens"
+            : "plan";
+
+        /// <summary>
+        /// Resolve cada provedor do botão. O erro localizado de um não derruba os outros: vira o
+        /// Error da seção dele (num botão de um provedor só, quem chama relança — ver InfoService).
+        /// </summary>
+        public async Task<List<AiSection>> SectionsAsync(IReadOnlyList<string> providers, string show,
+            string liteLlmUrl = "", string freeLlmApiUrl = "")
+        {
+            var sections = new List<AiSection>();
+            foreach (var provider in providers)
+            {
+                try { sections.Add(await OneSectionAsync(provider, show, liteLlmUrl, freeLlmApiUrl)); }
+                catch (LocalizedException ex)
+                {
+                    sections.Add(new AiSection(provider, ModeOf(provider, show),
+                        Array.Empty<InfoService.InfoRow>(), ex.Text));
+                }
+            }
+            return sections;
+        }
+
+        private async Task<AiSection> OneSectionAsync(string provider, string show, string liteLlmUrl, string freeLlmApiUrl)
+        {
+            if (provider == LiteLlm)
+            {
+                var budget = await BudgetAsync(liteLlmUrl);
+                return new AiSection(provider, "plan", new List<InfoService.InfoRow>
+                {
+                    new() { Key = "budget", Percent = budget.Max is > 0 ? Math.Round(budget.Spend / budget.Max.Value * 100) : null,
+                        Text = "$" + budget.Spend.ToString("0.00", CultureInfo.InvariantCulture), ResetsAt = budget.ResetsAt },
+                });
+            }
+            if (provider == FreeLlmApi)
+            {
+                var month = await MonthAsync(freeLlmApiUrl);
+                var rows = new List<InfoService.InfoRow>
+                {
+                    new() { Key = "month_tokens", Count = month.Tokens, ResetsAt = month.ResetsAt },
+                    new() { Key = "month_requests", Count = month.Requests, ResetsAt = month.ResetsAt },
+                };
+                if (show != "tokens")
+                {
+                    rows[0].Percent = month.TokensPercent is { } tp ? Math.Round(tp) : null;
+                    rows[1].Percent = month.RequestsPercent is { } rp ? Math.Round(rp) : null;
+                }
+                return new AiSection(provider, ModeOf(provider, show), rows);
+            }
+            if (show == "tokens" || provider == Opencode)
+            {
+                var t = await TokensAsync(provider);
+                return new AiSection(provider, "tokens", new List<InfoService.InfoRow>
+                {
+                    new() { Key = "today", Count = t.Today },
+                    new() { Key = "week_tokens", Count = t.Week },
+                });
+            }
+            var plan = await PlanAsync(provider);
+            var planRows = new List<InfoService.InfoRow>();
+            if (plan.Session != null)
+                planRows.Add(new InfoService.InfoRow { Key = "session", Percent = Math.Round(plan.Session.Percent), ResetsAt = plan.Session.ResetsAt });
+            if (plan.Week != null)
+                planRows.Add(new InfoService.InfoRow { Key = "week", Percent = Math.Round(plan.Week.Percent), ResetsAt = plan.Week.ResetsAt });
+            return new AiSection(provider, "plan", planRows);
+        }
+
+        /// <summary>
+        /// Tokens do OpenCode: mensagens assistant da tabela message do SQLite dele, só leitura —
+        /// o OpenCode mantém o banco aberto em WAL, então leitor nunca bloqueia a escrita dele.
+        /// </summary>
+        private List<Entry> OpencodeEntries()
+        {
+            var path = OpencodeDbPath;
+            if (!File.Exists(path))
+                throw new LocalizedException("Sem registros do OpenCode neste PC.");
+            var since = DateTimeOffset.UtcNow.Subtract(Keep).ToUnixTimeMilliseconds();
+            var entries = new List<Entry>();
+            try
+            {
+                using var con = new SqliteConnection($"Data Source={path};Mode=ReadOnly;Pooling=False");
+                con.Open();
+                using (var pragma = con.CreateCommand())
+                {
+                    pragma.CommandText = "PRAGMA query_only = ON";
+                    pragma.ExecuteNonQuery();
+                }
+                using var cmd = con.CreateCommand();
+                cmd.CommandText = "SELECT time_created, id, data FROM message WHERE time_created >= $since ORDER BY time_created";
+                cmd.Parameters.AddWithValue("$since", since);
+                using var reader = cmd.ExecuteReader();
+                while (reader.Read())
+                {
+                    Entry? e;
+                    try { e = ParseOpencodeLine(reader.GetInt64(0), reader.GetString(2), reader.GetString(1)); }
+                    catch (Exception ex) when (ex is JsonException or FormatException or InvalidOperationException) { continue; }
+                    if (e != null) entries.Add(e);
+                }
+            }
+            catch (SqliteException)
+            {
+                // A mensagem do SQLite pode trazer o caminho do banco; o botão mostra texto localizado.
+                throw new LocalizedException("Não consegui ler os registros do OpenCode neste PC.");
+            }
+            return entries;
+        }
 
         /// <summary>Hoje (desde a meia-noite local) e os últimos 7 dias, contando hoje.</summary>
         public static Tokens Sum(IEnumerable<Entry> entries, DateTimeOffset now)
@@ -275,6 +608,46 @@ namespace DroidDeck.Services
                 if (primary != null || secondary != null) plan = new Plan(primary, secondary);
             }
             return new Entry(at, tokens, null, plan);
+        }
+
+        /// <summary>
+        /// Mensagem assistant do OpenCode (coluna data da tabela message, tempo em milissegundos):
+        /// tokens.total quando vem preenchido; senão entrada + saída + reasoning + cache. Turno
+        /// ainda em andamento vem zerado e soma 0.
+        /// </summary>
+        public static Entry? ParseOpencodeLine(long createdMs, string data, string? id = null)
+        {
+            using var doc = JsonDocument.Parse(data);
+            var root = doc.RootElement;
+            if (!root.TryGetProperty("role", out var role) || role.GetString() != "assistant") return null;
+
+            long tokens = 0;
+            if (root.TryGetProperty("tokens", out var t) && t.ValueKind == JsonValueKind.Object)
+            {
+                long Num(string k) => t.TryGetProperty(k, out var v) && v.TryGetInt64(out var n) ? n : 0;
+                var total = Num("total");
+                if (total > 0)
+                {
+                    tokens = total;
+                }
+                else
+                {
+                    long cacheRead = 0, cacheWrite = 0;
+                    if (t.TryGetProperty("cache", out var c) && c.ValueKind == JsonValueKind.Object)
+                    {
+                        cacheRead = c.TryGetProperty("read", out var r) && r.TryGetInt64(out var rn) ? rn : 0;
+                        cacheWrite = c.TryGetProperty("write", out var w) && w.TryGetInt64(out var wn) ? wn : 0;
+                    }
+                    tokens = Num("input") + Num("output") + Num("reasoning") + cacheRead + cacheWrite;
+                }
+            }
+
+            var atMs = createdMs;
+            if (atMs <= 0 && root.TryGetProperty("time", out var time) && time.ValueKind == JsonValueKind.Object
+                && time.TryGetProperty("created", out var tc) && tc.TryGetInt64(out var cms))
+                atMs = cms;
+            if (atMs <= 0) return null;
+            return new Entry(DateTimeOffset.FromUnixTimeMilliseconds(atMs), tokens, id);
         }
 
         /// <summary>
