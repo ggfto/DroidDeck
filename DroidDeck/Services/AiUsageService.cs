@@ -25,9 +25,9 @@ namespace DroidDeck.Services
     /// salvou em ~/.claude/.credentials.json (só leitura: o login nunca é renovado daqui, para não
     /// derrubar o do Claude Code). Tokens pelos registros em ~/.claude/projects.</item>
     /// <item>Codex: limites e tokens pelos eventos token_count em ~/.codex/sessions.</item>
-    /// <item>OpenCode: tokens pelo banco SQLite dele (~/.local/share/opencode/opencode.db, tabela
-    /// message). Não há limites de plano: o OpenCode é um cliente e quem limita é o provedor
-    /// atrás dele.</item>
+    /// <item>OpenCode: tokens pelo banco SQLite dele (~/.local/share/opencode/opencode.db, tabelas
+    /// session_message/message conforme a versão). Não há limites de plano: o OpenCode é um
+    /// cliente e quem limita é o provedor atrás dele.</item>
     /// <item>LiteLLM: orçamento (USD) da chave pela consulta /key/info do gateway. Sem tokens:
     /// o resumo da chave não conta tokens.</item>
     /// <item>FreeLLMAPI: tokens e requisições do mês pela consulta /v1/usage do gateway, contra
@@ -490,8 +490,10 @@ namespace DroidDeck.Services
         }
 
         /// <summary>
-        /// Tokens do OpenCode: mensagens assistant da tabela message do SQLite dele, só leitura —
-        /// o OpenCode mantém o banco aberto em WAL, então leitor nunca bloqueia a escrita dele.
+        /// Tokens do OpenCode: mensagens assistant do SQLite dele, só leitura — o OpenCode
+        /// mantém o banco aberto em WAL, então leitor nunca bloqueia a escrita dele. O schema
+        /// 2.5+ trocou message(data.role/tokens) por session_message(type='assistant',
+        /// data.tokens sem role); versões antigas seguem na tabela message.
         /// </summary>
         private List<Entry> OpencodeEntries()
         {
@@ -509,14 +511,28 @@ namespace DroidDeck.Services
                     pragma.CommandText = "PRAGMA query_only = ON";
                     pragma.ExecuteNonQuery();
                 }
+                string? table = null;
+                using (var probe = con.CreateCommand())
+                {
+                    probe.CommandText = "SELECT name FROM sqlite_master WHERE type IN ('table','view') AND name IN ('session_message','message')";
+                    using var r = probe.ExecuteReader();
+                    var names = new HashSet<string>();
+                    while (r.Read()) names.Add(r.GetString(0));
+                    if (names.Contains("session_message")) table = "session_message";
+                    else if (names.Contains("message")) table = "message";
+                }
+                if (table == null)
+                    throw new LocalizedException("Não consegui ler os registros do OpenCode neste PC.");
                 using var cmd = con.CreateCommand();
-                cmd.CommandText = "SELECT time_created, id, data FROM message WHERE time_created >= $since ORDER BY time_created";
+                cmd.CommandText = table == "session_message"
+                    ? "SELECT time_created, id, data FROM session_message WHERE type = 'assistant' AND time_created >= $since ORDER BY time_created"
+                    : "SELECT time_created, id, data FROM message WHERE time_created >= $since ORDER BY time_created";
                 cmd.Parameters.AddWithValue("$since", since);
                 using var reader = cmd.ExecuteReader();
                 while (reader.Read())
                 {
                     Entry? e;
-                    try { e = ParseOpencodeLine(reader.GetInt64(0), reader.GetString(2), reader.GetString(1)); }
+                    try { e = ParseOpencodeLine(reader.GetInt64(0), reader.GetString(2), reader.GetString(1), table == "session_message"); }
                     catch (Exception ex) when (ex is JsonException or FormatException or InvalidOperationException) { continue; }
                     if (e != null) entries.Add(e);
                 }
@@ -611,15 +627,17 @@ namespace DroidDeck.Services
         }
 
         /// <summary>
-        /// Mensagem assistant do OpenCode (coluna data da tabela message, tempo em milissegundos):
+        /// Mensagem assistant do OpenCode (coluna data, tempo em milissegundos):
         /// tokens.total quando vem preenchido; senão entrada + saída + reasoning + cache. Turno
-        /// ainda em andamento vem zerado e soma 0.
+        /// ainda em andamento vem zerado e soma 0. No schema antigo a linha traz
+        /// role="assistant"; no 2.5+ (session_message) o tipo é a coluna type e o data das
+        /// mensagens assistant não traz role — por isso o parâmetro v2Message dispensa o role.
         /// </summary>
-        public static Entry? ParseOpencodeLine(long createdMs, string data, string? id = null)
+        public static Entry? ParseOpencodeLine(long createdMs, string data, string? id = null, bool v2Message = false)
         {
             using var doc = JsonDocument.Parse(data);
             var root = doc.RootElement;
-            if (!root.TryGetProperty("role", out var role) || role.GetString() != "assistant") return null;
+            if (!v2Message && (!root.TryGetProperty("role", out var role) || role.GetString() != "assistant")) return null;
 
             long tokens = 0;
             if (root.TryGetProperty("tokens", out var t) && t.ValueKind == JsonValueKind.Object)

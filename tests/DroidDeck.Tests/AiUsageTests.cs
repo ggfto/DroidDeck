@@ -201,6 +201,18 @@ namespace DroidDeck.Tests
         }
 
         [Fact]
+        public void OpenCode_V2_SemRoleSomaComponentes()
+        {
+            // Schema 2.5+: session_message type='assistant', data sem role, tokens sem total.
+            var e = AiUsageService.ParseOpencodeLine(1797251786511, """
+                {"time":{"created":1797251786511,"completed":1797251787000},"agent":"build","model":{"id":"m1"},"cost":0,"tokens":{"input":100,"output":20,"reasoning":5,"cache":{"read":1000,"write":50}}}
+                """, "msg_v2", v2Message: true);
+            Assert.NotNull(e);
+            Assert.Equal(1175, e!.Tokens);
+            Assert.Equal("msg_v2", e.Id);
+        }
+
+        [Fact]
         public async Task OpenCode_Banco_TokensDeHojeEDaSemana()
         {
             var dir = Path.Combine(Path.GetTempPath(), "dd-ai-" + Guid.NewGuid().ToString("N"));
@@ -232,6 +244,54 @@ namespace DroidDeck.Tests
                     Insert("m2", now.AddDays(-3), Data(2000));
                     Insert("m3", now.AddDays(-10), Data(9999)); // fora da janela de leitura
                     Insert("m4", now, """{"role":"user","tokens":{"total":777}}""");
+                }
+
+                Environment.SetEnvironmentVariable("OPENCODE_DB", db);
+                var ai = new AiUsageService(new FakeFactory(new FakeHandler()));
+                var tokens = await ai.TokensAsync(AiUsageService.Opencode);
+                Assert.Equal(1000, tokens.Today);
+                Assert.Equal(3000, tokens.Week);
+            }
+            finally
+            {
+                Environment.SetEnvironmentVariable("OPENCODE_DB", old);
+                Directory.Delete(dir, true);
+            }
+        }
+
+        [Fact]
+        public async Task OpenCode_BancoV2_TokensDeHojeEDaSemana()
+        {
+            var dir = Path.Combine(Path.GetTempPath(), "dd-ai-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(dir);
+            var old = Environment.GetEnvironmentVariable("OPENCODE_DB");
+            try
+            {
+                var db = Path.Combine(dir, "opencode.db");
+                var now = DateTimeOffset.Now;
+                using (var con = new SqliteConnection($"Data Source={db};Pooling=False"))
+                {
+                    con.Open();
+                    using (var create = con.CreateCommand())
+                    {
+                        create.CommandText = "CREATE TABLE session_message(id TEXT, session_id TEXT, type TEXT, seq INTEGER, time_created INTEGER, time_updated INTEGER, data TEXT)";
+                        create.ExecuteNonQuery();
+                    }
+                    void Insert(string id, string type, DateTimeOffset at, string data)
+                    {
+                        using var ins = con.CreateCommand();
+                        ins.CommandText = "INSERT INTO session_message VALUES($id,'s',$type,1,$t,$t,$d)";
+                        ins.Parameters.AddWithValue("$id", id);
+                        ins.Parameters.AddWithValue("$type", type);
+                        ins.Parameters.AddWithValue("$t", at.ToUnixTimeMilliseconds());
+                        ins.Parameters.AddWithValue("$d", data);
+                        ins.ExecuteNonQuery();
+                    }
+                    Insert("m1", "assistant", now, """{"tokens":{"input":600,"output":400,"reasoning":0,"cache":{"read":0,"write":0}}}""");
+                    Insert("m2", "assistant", now.AddDays(-3), """{"tokens":{"total":2000}}""");
+                    Insert("m3", "assistant", now.AddDays(-10), """{"tokens":{"total":9999}}""");
+                    Insert("m4", "user", now, """{"text":"oi","tokens":{"total":777}}""");
+                    Insert("m5", "assistant", now, """{"time":{"created":1}}""");
                 }
 
                 Environment.SetEnvironmentVariable("OPENCODE_DB", db);

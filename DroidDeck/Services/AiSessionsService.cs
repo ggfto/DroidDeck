@@ -233,7 +233,7 @@ namespace DroidDeck.Services
             return null;
         }
 
-        // ---- OpenCode: tabela session do opencode.db, só leitura como no AiUsageService ----
+        // ---- OpenCode: session_v2/session_message (2.5+) ou session/message (antigo) ----
 
         private static List<AiSession> OpencodeSessions()
         {
@@ -248,24 +248,46 @@ namespace DroidDeck.Services
                 pragma.CommandText = "PRAGMA query_only = ON";
                 pragma.ExecuteNonQuery();
             }
+            string? sessionTable = null;
+            string? messageTable = null;
+            using (var probe = con.CreateCommand())
+            {
+                probe.CommandText = "SELECT name FROM sqlite_master WHERE type IN ('table','view') "
+                    + "AND name IN ('session_v2','session','session_message','message')";
+                using var r = probe.ExecuteReader();
+                var names = new HashSet<string>();
+                while (r.Read()) names.Add(r.GetString(0));
+                if (names.Contains("session_v2")) sessionTable = "session_v2";
+                else if (names.Contains("session")) sessionTable = "session";
+                if (names.Contains("session_message")) messageTable = "session_message";
+                else if (names.Contains("message")) messageTable = "message";
+            }
+            if (sessionTable == null) return sessions;
             // Ativa de verdade: mensagem assistant sem time.completed = turno em andamento.
             var activeIds = new HashSet<string>(StringComparer.Ordinal);
-            try
+            if (messageTable != null)
             {
-                using var activeCmd = con.CreateCommand();
-                activeCmd.CommandText = "SELECT DISTINCT session_id FROM message "
-                    + "WHERE json_extract(data, '$.role') = 'assistant' "
-                    + "AND json_extract(data, '$.time.completed') IS NULL AND time_created >= $since";
-                activeCmd.Parameters.AddWithValue("$since", since);
-                using var activeReader = activeCmd.ExecuteReader();
-                while (activeReader.Read())
-                    if (!activeReader.IsDBNull(0)) activeIds.Add(activeReader.GetString(0));
+                try
+                {
+                    using var activeCmd = con.CreateCommand();
+                    activeCmd.CommandText = messageTable == "session_message"
+                        ? "SELECT DISTINCT session_id FROM session_message "
+                            + "WHERE type = 'assistant' "
+                            + "AND json_extract(data, '$.time.completed') IS NULL AND time_created >= $since"
+                        : "SELECT DISTINCT session_id FROM message "
+                            + "WHERE json_extract(data, '$.role') = 'assistant' "
+                            + "AND json_extract(data, '$.time.completed') IS NULL AND time_created >= $since";
+                    activeCmd.Parameters.AddWithValue("$since", since);
+                    using var activeReader = activeCmd.ExecuteReader();
+                    while (activeReader.Read())
+                        if (!activeReader.IsDBNull(0)) activeIds.Add(activeReader.GetString(0));
+                }
+                catch (SqliteException) { }
             }
-            catch (SqliteException) { }
 
             using var cmd = con.CreateCommand();
-            cmd.CommandText = "SELECT id, title, model, tokens_input, tokens_output, tokens_reasoning, "
-                + "tokens_cache_read, tokens_cache_write, time_updated FROM session "
+            cmd.CommandText = $"SELECT id, title, model, tokens_input, tokens_output, tokens_reasoning, "
+                + $"tokens_cache_read, tokens_cache_write, time_updated FROM {sessionTable} "
                 + "WHERE time_updated >= $since ORDER BY time_updated DESC LIMIT $limit";
             cmd.Parameters.AddWithValue("$since", since);
             cmd.Parameters.AddWithValue("$limit", OpencodeLimit);

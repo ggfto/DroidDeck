@@ -99,8 +99,9 @@ the **Tool** and what to show:
 - Codex only updates its limits while it runs: the button shows the last value it logged.
 - **OpenCode** only shows **Tokens**: it has no plan window of its own — the limits belong to the
   provider/model behind it (Anthropic, OpenAI, your own gateway...), not to OpenCode. Its tokens
-  come from its SQLite database (`~/.local/share/opencode/opencode.db`, `message` table), read
-  without writing anything to that database.
+  come from its SQLite database (`~/.local/share/opencode/opencode.db`, `session_message`/`session_v2`
+  tables on newer versions, `message`/`session` on older ones), read without writing anything
+  to that database.
 - **LiteLLM and FreeLLMAPI** are queried at the button's address (defaults: LiteLLM at
   `http://localhost:4000`, FreeLLMAPI at `http://localhost:3001`). The **key** is set in the
   **Gateway key** field of the PC configurator itself: it stays encrypted on this PC only and

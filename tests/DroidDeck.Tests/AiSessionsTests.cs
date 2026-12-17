@@ -301,6 +301,60 @@ namespace DroidDeck.Tests
         }
 
         [Fact]
+        public async Task OpenCodeV2_SessoesRecentes_EAtivaSemCompleted()
+        {
+            using var dirs = new TempDirs();
+            var nowMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            using (var con = new SqliteConnection($"Data Source={dirs.OpencodeDb};Pooling=False"))
+            {
+                con.Open();
+                using (var create = con.CreateCommand())
+                {
+                    create.CommandText = "CREATE TABLE session_v2(id TEXT, title TEXT, model TEXT, "
+                        + "tokens_input INTEGER, tokens_output INTEGER, tokens_reasoning INTEGER, "
+                        + "tokens_cache_read INTEGER, tokens_cache_write INTEGER, time_updated INTEGER);"
+                        + "CREATE TABLE session_message(id TEXT, session_id TEXT, type TEXT, seq INTEGER, time_created INTEGER, time_updated INTEGER, data TEXT)";
+                    create.ExecuteNonQuery();
+                }
+                void Sessao(string id, string? title, string? model)
+                {
+                    using var ins = con.CreateCommand();
+                    ins.CommandText = "INSERT INTO session_v2 VALUES($id,$title,$model,100,20,5,1000,50,$t)";
+                    ins.Parameters.AddWithValue("$id", id);
+                    ins.Parameters.AddWithValue("$title", (object?)title ?? DBNull.Value);
+                    ins.Parameters.AddWithValue("$model", (object?)model ?? DBNull.Value);
+                    ins.Parameters.AddWithValue("$t", nowMs);
+                    ins.ExecuteNonQuery();
+                }
+                void Mensagem(string id, string sessionId, string type, string data)
+                {
+                    using var ins = con.CreateCommand();
+                    ins.CommandText = "INSERT INTO session_message VALUES($id,$sid,$type,1,$t,$t,$d)";
+                    ins.Parameters.AddWithValue("$id", id);
+                    ins.Parameters.AddWithValue("$sid", sessionId);
+                    ins.Parameters.AddWithValue("$type", type);
+                    ins.Parameters.AddWithValue("$t", nowMs);
+                    ins.Parameters.AddWithValue("$d", data);
+                    ins.ExecuteNonQuery();
+                }
+                Sessao("ses_v2ativa", "Sessão v2", """{"id":"gpt-5-codex","providerID":"litellm"}""");
+                Sessao("ses_v2pronta", null, null);
+                Mensagem("m1", "ses_v2ativa", "assistant", """{"time":{"created":1}}""");
+                Mensagem("m2", "ses_v2pronta", "assistant", """{"time":{"created":1,"completed":2}}""");
+                Mensagem("m3", "ses_v2pronta", "user", """{"time":{"created":1}}""");
+            }
+
+            var sessions = await new AiSessionsService().SessionsAsync("opencode");
+            Assert.Equal(2, sessions.Count);
+            var ativa = sessions.Single(s => s.Id == "ses_v2ativa");
+            Assert.True(ativa.Active);
+            Assert.Equal("Sessão v2", ativa.Title);
+            Assert.Equal("gpt-5-codex", ativa.Model);
+            Assert.Equal(1175, ativa.Tokens);
+            Assert.False(sessions.Single(s => s.Id == "ses_v2pronta").Active);
+        }
+
+        [Fact]
         public async Task SessionsAsync_FiltraPorAgente()
         {
             using var dirs = new TempDirs();

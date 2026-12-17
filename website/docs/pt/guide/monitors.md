@@ -101,7 +101,8 @@ Code, do Codex ou do OpenCode, e quanto já gastou nos seus gateways LiteLLM/Fre
 - O Codex só atualiza os limites quando roda: o botão mostra o último valor que ele gravou.
 - **OpenCode** só mostra **Tokens**: ele não tem janela de plano própria — quem limita é o
   provedor/modelo usado por trás dele (Anthropic, OpenAI, um gateway próprio...), não o OpenCode.
-  Os tokens vêm do banco SQLite dele (`~/.local/share/opencode/opencode.db`, tabela `message`),
+  Os tokens vêm do banco SQLite dele (`~/.local/share/opencode/opencode.db`, tabelas
+  `session_message`/`session_v2` nas versões novas e `message`/`session` nas antigas),
   lido sem escrever nada nesse banco.
 - **LiteLLM e FreeLLMAPI** são consultados no endereço do botão (padrão: LiteLLM em
   `http://localhost:4000`, FreeLLMAPI em `http://localhost:3001`). A **chave** é cadastrada no
