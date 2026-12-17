@@ -1,3 +1,10 @@
+## [1.16.1](https://github.com/ggfto/DroidDeck/compare/v1.16.0...v1.16.1) (2026-12-17)
+
+
+### Bug Fixes
+
+* **opencode:** lê session_message/session_v2 das versões 2.5+ ([f84ec03](https://github.com/ggfto/DroidDeck/commit/f84ec03b882472cb4ee8cb6d3ed96e97a0f5f2f0))
+
 # [1.16.0](https://github.com/ggfto/DroidDeck/compare/v1.15.0...v1.16.0) (2026-12-14)
 
 
