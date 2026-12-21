@@ -1,4 +1,7 @@
+#if WINDOWS
 using Windows.Media.Control;
+using Windows.Storage.Streams;
+#endif
 using System.Collections.Generic;
 using System;
 using System.Diagnostics;
@@ -6,7 +9,6 @@ using System.Linq;
 using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
-using Windows.Storage.Streams;
 using Microsoft.Extensions.Logging;
 
 namespace DroidDeck.Services
@@ -37,7 +39,8 @@ namespace DroidDeck.Services
     /// Como todo acesso passa pelo portão, o manager é sempre usado de forma serializada — é
     /// isso que torna seguro cacheá-lo, sem reintroduzir o RPC_E_WRONG_THREAD.
     /// </summary>
-    public class MediaControlService
+#if WINDOWS
+    public class MediaControlService : IMediaControl
     {
         /// <summary>De onde veio a chamada — define se ela pode ser descartada.</summary>
         private enum Origin
@@ -105,6 +108,10 @@ namespace DroidDeck.Services
             Origin origin,
             TimeSpan? timeout = null)
         {
+            // Fora do Windows não há GSMTC (Linux usa MPRIS, macOS MediaRemote — ainda não):
+            // o fallback é a resposta certa para "tocando agora" e comandos de mídia.
+            if (!OperatingSystem.IsWindows()) return fallback;
+
             var limit = timeout ?? DefaultTimeout;
             var interactive = origin == Origin.Interactive;
 
@@ -496,32 +503,5 @@ namespace DroidDeck.Services
             nameof(SendCommandAsync),
             Origin.Interactive);
     }
-
-    /// <summary>Resultado de um comando de transporte: qual sessão recebeu e como ela ficou.</summary>
-    public class MediaCommandResult
-    {
-        public bool Success { get; set; }
-
-        /// <summary>Sessão que de fato recebeu o comando — pode não ser a pedida, quando o id
-        /// configurado no botão já não existe.</summary>
-        public string? SessionId { get; set; }
-
-        /// <summary>Estado de reprodução logo após o comando; null quando não deu pra ler.</summary>
-        public bool? Playing { get; set; }
-    }
-
-    public class MediaSessionInfo
-    {
-        public string? Id { get; set; }
-        public string? Title { get; set; }
-        public string? Artist { get; set; }
-        public string? AlbumTitle { get; set; }
-        public string? ThumbnailBase64 { get; set; }
-        public string? PlaybackStatus { get; set; }
-        public bool CanPlayPause { get; set; }
-        public bool CanGoNext { get; set; }
-        public bool CanGoPrevious { get; set; }
-        public double Position { get; set; }
-        public double Duration { get; set; }
-    }
+#endif
 }

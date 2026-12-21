@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using NAudio.CoreAudioApi;
+using DroidDeck.Audio;
 
 namespace DroidDeck.Services
 {
@@ -22,7 +22,7 @@ namespace DroidDeck.Services
             // try to find sessions by enumerating audio endpoints and their sessions
             // O device e cada sessão são COM: descartar sempre, senão só saem na finalização
             // do GC e empilham esperas de RPC entre apartamentos.
-            foreach (var device in _enumerator.EnumerateAudioEndPoints(NAudio.CoreAudioApi.DataFlow.Render, NAudio.CoreAudioApi.DeviceState.Active))
+            foreach (var device in _enumerator.EnumerateAudioEndPoints(AudioDataFlow.Render, AudioDeviceState.Active))
             {
                 using (device)
                 {
@@ -64,7 +64,7 @@ namespace DroidDeck.Services
         public bool? GetMuteStateByProcessName(string processName)
         {
             if (string.IsNullOrEmpty(processName)) return null;
-            foreach (var device in _enumerator.EnumerateAudioEndPoints(NAudio.CoreAudioApi.DataFlow.Render, NAudio.CoreAudioApi.DeviceState.Active))
+            foreach (var device in _enumerator.EnumerateAudioEndPoints(AudioDataFlow.Render, AudioDeviceState.Active))
             {
                 using (device)
                 {

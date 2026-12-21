@@ -102,7 +102,7 @@ namespace DroidDeck.Actions.Providers
                 if (string.Equals(deviceId, "default", StringComparison.OrdinalIgnoreCase))
                 {
                     resolvedId = _mixer.GetDefaultDeviceId(
-                        isInput ? NAudio.CoreAudioApi.DataFlow.Capture : NAudio.CoreAudioApi.DataFlow.Render) ?? "";
+                        isInput ? DroidDeck.Audio.AudioDataFlow.Capture : DroidDeck.Audio.AudioDataFlow.Render) ?? "";
                     if (string.IsNullOrEmpty(resolvedId))
                     {
                         _logger.LogWarning("Mixer: nao ha dispositivo padrao de {Kind}.", isInput ? "entrada" : "saida");

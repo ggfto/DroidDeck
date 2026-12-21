@@ -8,9 +8,12 @@ import 'package:flutter/material.dart';
 import 'package:droiddeck/src/stream_deck/actions/action_catalog.dart';
 
 import '../buttons/colors.dart';
+import 'dictation_deck_button.dart';
 import 'info_deck_button.dart';
 import 'editor/info_section.dart';
+import 'phone_camera_deck_button.dart';
 import 'slider_deck_button.dart';
+import 'trackpad_deck_button.dart';
 import 'usage_bars.dart';
 
 class DynamicDeckButton extends StatelessWidget {
@@ -105,6 +108,32 @@ class DynamicDeckButton extends StatelessWidget {
       );
     }
 
+    // Trackpad e ditado por voz: interativos, desenhados à parte.
+    if (trackpadTypes.contains(button.dynamicType)) {
+      return TrackpadDeckButton(
+        button: button,
+        onTap: onTap,
+        onLongPress: onLongPress,
+        interactive: !WebMode.configurator,
+      );
+    }
+    if (dictationTypes.contains(button.dynamicType)) {
+      return DictationDeckButton(
+        button: button,
+        onTap: onTap,
+        onLongPress: onLongPress,
+        interactive: !WebMode.configurator,
+      );
+    }
+    if (phoneCameraTypes.contains(button.dynamicType)) {
+      return PhoneCameraDeckButton(
+        button: button,
+        onTap: onTap,
+        onLongPress: onLongPress,
+        interactive: !WebMode.configurator,
+      );
+    }
+
     // Controle deslizante de volume.
     if (sliderTypes.contains(button.dynamicType)) {
       return SliderDeckButton(
@@ -196,6 +225,9 @@ class DynamicDeckButton extends StatelessWidget {
             style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
           ))),
         ],
+        if (_params['battery'] == 'true' && stats.batteryPercent != null)
+          UsageRow(tr('Bateria'), stats.batteryPercent!,
+              detail: stats.batteryCharging == true ? tr('carregando') : null),
         if (_params['net'] == 'true' && stats.pingMs != null)
           UsageRow.text('Ping', '${stats.pingMs!.round()} ms'),
       ],

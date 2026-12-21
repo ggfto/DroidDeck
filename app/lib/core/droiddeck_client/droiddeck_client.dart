@@ -515,6 +515,13 @@ class DroidDeckClient {
     return response.data ?? const [];
   }
 
+  /// POST de bytes crus (o quadro da câmera do celular para o PC).
+  Future<dynamic> postBytes(String path, List<int> bytes) async {
+    final response = await _dio.post(path,
+        data: bytes, options: Options(contentType: 'image/jpeg'));
+    return response.data;
+  }
+
   Future<dynamic> putJson(String path, [Object? body]) async {
     final response = await _dio.put(path, data: body);
     return response.data;

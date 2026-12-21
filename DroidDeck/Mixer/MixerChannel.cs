@@ -1,8 +1,10 @@
+#if WINDOWS
 using NAudio.CoreAudioApi;
-using System;
-using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Imaging;
+#endif
+using System;
+using System.Diagnostics;
 using System.IO;
 
 namespace DroidDeck
@@ -18,6 +20,7 @@ namespace DroidDeck
     {
         public MixerChannel() { }
 
+#if WINDOWS
         public MixerChannel(AudioSessionControl session, float masterVolume)
         {
             Id = 0;
@@ -31,6 +34,7 @@ namespace DroidDeck
             Volume = (int)(session.SimpleAudioVolume.Volume * masterVolume * 100);
             Mute = session.SimpleAudioVolume.Mute;
         }
+#endif
 
         /// <summary>
         /// Preenche Id/Descrição/Ícone a partir do PID da sessão.
@@ -53,6 +57,7 @@ namespace DroidDeck
                 Id = pid;
                 Description = (process.ProcessName == "Spotify" ? process.ProcessName + ": " : "") + (!string.IsNullOrEmpty(process.MainWindowTitle) ? process.MainWindowTitle : process.ProcessName);
 
+#if WINDOWS
                 var moduleFile = process.MainModule?.FileName;
                 if (!string.IsNullOrEmpty(moduleFile))
                 {
@@ -65,6 +70,7 @@ namespace DroidDeck
                         Icon = "data:image/png;base64," + Convert.ToBase64String(ms.ToArray());
                     }
                 }
+#endif
             }
             catch
             {
@@ -72,6 +78,7 @@ namespace DroidDeck
             }
         }
 
+#if WINDOWS
         /// <summary>
         /// Aplica volume/mute numa sessão viva. Estático de propósito: quem chama é dono do
         /// <paramref name="session"/> e o descarta logo em seguida.
@@ -96,6 +103,7 @@ namespace DroidDeck
             else
                 session.SimpleAudioVolume.Mute = mute;
         }
+#endif
 
         public int Id { get; set; }
         public string? Description { get; set; }

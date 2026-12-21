@@ -20,7 +20,8 @@ namespace DroidDeck.Lib
         private static string UdpRule => $"DroidDeck discovery (UDP {DiscoveryPort})";
 
         /// <summary>As duas regras ja existem? Consultar nao exige administrador.</summary>
-        public static bool RulesExist() => RuleExists(TcpRule) && RuleExists(UdpRule);
+        public static bool RulesExist() =>
+            !OperatingSystem.IsWindows() || (RuleExists(TcpRule) && RuleExists(UdpRule));
 
         private static bool RuleExists(string name)
         {
@@ -50,6 +51,7 @@ namespace DroidDeck.Lib
         /// </summary>
         public static bool AddRules()
         {
+            if (!OperatingSystem.IsWindows()) return false;
             var commands = string.Join(" & ",
                 Delete(TcpRule), Delete(UdpRule),
                 Add(TcpRule, "TCP", PairingInfo.Port),
@@ -58,7 +60,10 @@ namespace DroidDeck.Lib
         }
 
         /// <summary>Remove as regras (desinstalacao). Tambem pede elevacao.</summary>
-        public static bool RemoveRules() => RunElevated(string.Join(" & ", Delete(TcpRule), Delete(UdpRule)));
+        public static bool RemoveRules() =>
+            OperatingSystem.IsWindows()
+                ? RunElevated(string.Join(" & ", Delete(TcpRule), Delete(UdpRule)))
+                : true;
 
         private static string Delete(string name) =>
             $"netsh advfirewall firewall delete rule name=\"{name}\" >nul 2>&1";

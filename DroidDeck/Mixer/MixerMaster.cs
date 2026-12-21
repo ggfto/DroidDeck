@@ -1,4 +1,7 @@
+using DroidDeck.Audio;
+#if WINDOWS
 using NAudio.CoreAudioApi;
+#endif
 using System.Collections.Generic;
 using System.Linq;
 
@@ -23,10 +26,12 @@ namespace DroidDeck
         {
             channels = new Dictionary<int, MixerChannel>();
         }
+#if WINDOWS
         public MixerMaster(MMDevice device)
         {
             newMaster(device);
         }
+#endif
 
         public MixerMaster(DroidDeck.Audio.IAudioDevice device)
         {
@@ -37,7 +42,7 @@ namespace DroidDeck
             Volume = (int)(device.MasterVolumeLevelScalar * 100);
             Mute = device.Mute;
             Icon = null;
-            if (device.DataFlow == DataFlow.Render)
+            if (device.DataFlow == AudioDataFlow.Render)
             {
                 channels = new Dictionary<int, MixerChannel>();
                 foreach (var session in device.Sessions)
@@ -63,6 +68,7 @@ namespace DroidDeck
         }
         public MixerMaster(string idString)
         {
+#if WINDOWS
             using var devices = new MMDeviceEnumerator();
             MMDevice? device = null;
             try
@@ -84,8 +90,10 @@ namespace DroidDeck
 
                 newMaster(device);
             }
+#endif
         }
 
+#if WINDOWS
         private void newMaster(MMDevice device)
         {
             Id = device.ID;
@@ -128,8 +136,9 @@ namespace DroidDeck
             }
             return devices;
         }
+#endif
 
-        public static List<MixerMaster> GetAllMixers(DroidDeck.Audio.IAudioDeviceEnumerator enumerator, DataFlow dataFlow, DeviceState deviceState)
+        public static List<MixerMaster> GetAllMixers(DroidDeck.Audio.IAudioDeviceEnumerator enumerator, AudioDataFlow dataFlow, AudioDeviceState deviceState)
         {
             var devices = new List<MixerMaster>();
             foreach (var d in enumerator.EnumerateAudioEndPoints(dataFlow, deviceState))
@@ -150,6 +159,7 @@ namespace DroidDeck
 
         public MixerMaster? SetOptions(string id, MixerData data)
         {
+#if WINDOWS
             using var devices = new MMDeviceEnumerator();
             MMDevice? device;
             try { device = devices.GetDevice(id); }
@@ -192,6 +202,9 @@ namespace DroidDeck
 
                 return new MixerMaster(device);
             }
+#else
+            return null;
+#endif
         }
 
         public string? Id { get; set; }

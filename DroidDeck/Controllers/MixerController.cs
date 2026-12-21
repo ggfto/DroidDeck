@@ -2,7 +2,6 @@ using DroidDeck.Services;
 using DroidDeck.Hubs;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.SignalR;
-using NAudio.CoreAudioApi;
 using Microsoft.Extensions.Logging;
 
 namespace DroidDeck.Controllers

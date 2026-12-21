@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+#if WINDOWS
 using System.Management;
+#endif
 using System.Runtime.InteropServices;
 
 namespace DroidDeck.Lib
@@ -16,6 +18,7 @@ namespace DroidDeck.Lib
         /// <summary>Brilho atual (média dos monitores que respondem), ou null se nenhum responde.</summary>
         public static int? Get()
         {
+            if (!OperatingSystem.IsWindows()) return null;
             var values = new List<int>();
             ForEachDdc((h, min, cur, max) =>
             {
@@ -30,6 +33,7 @@ namespace DroidDeck.Lib
         /// <summary>Muda o brilho de todos os monitores. False se nenhum aceitou.</summary>
         public static bool Set(int percent)
         {
+            if (!OperatingSystem.IsWindows()) return false;
             percent = Math.Clamp(percent, 0, 100);
             var any = false;
             ForEachDdc((h, min, cur, max) =>
@@ -110,6 +114,7 @@ namespace DroidDeck.Lib
 
         private static int? GetWmi()
         {
+#if WINDOWS
             try
             {
                 using var searcher = new ManagementObjectSearcher(@"root\WMI", "SELECT CurrentBrightness FROM WmiMonitorBrightness");
@@ -117,11 +122,13 @@ namespace DroidDeck.Lib
                     using (o) return Convert.ToInt32(o["CurrentBrightness"]);
             }
             catch { }
+#endif
             return null;
         }
 
         private static bool SetWmi(int percent)
         {
+#if WINDOWS
             try
             {
                 var ok = false;
@@ -137,6 +144,9 @@ namespace DroidDeck.Lib
             {
                 return false;
             }
+#else
+            return false;
+#endif
         }
     }
 }

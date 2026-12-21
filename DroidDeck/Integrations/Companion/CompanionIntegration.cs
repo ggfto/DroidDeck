@@ -1,8 +1,6 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
-using System.Drawing;
-using System.Drawing.Imaging;
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -16,6 +14,7 @@ using DroidDeck.Hubs;
 using DroidDeck.Services;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.Logging;
+using SkiaSharp;
 
 namespace DroidDeck.Integrations
 {
@@ -348,31 +347,20 @@ namespace DroidDeck.Integrations
         {
             var side = (int)Math.Round(Math.Sqrt(rgb.Length / 3.0));
             if (side <= 0 || side * side * 3 != rgb.Length) return null;
-            using var image = new Bitmap(side, side, PixelFormat.Format24bppRgb);
-            var data = image.LockBits(new Rectangle(0, 0, side, side), ImageLockMode.WriteOnly, PixelFormat.Format24bppRgb);
-            try
+            var info = new SKImageInfo(side, side, SKColorType.Rgba8888, SKAlphaType.Opaque);
+            using var bitmap = new SKBitmap(info);
+            var rgba = new byte[side * side * 4];
+            for (int s = 0, d = 0; s < rgb.Length; s += 3, d += 4)
             {
-                var row = new byte[side * 3];
-                for (var y = 0; y < side; y++)
-                {
-                    // O Bitmap guarda BGR.
-                    for (var x = 0; x < side; x++)
-                    {
-                        var i = (y * side + x) * 3;
-                        row[x * 3] = rgb[i + 2];
-                        row[x * 3 + 1] = rgb[i + 1];
-                        row[x * 3 + 2] = rgb[i];
-                    }
-                    Marshal.Copy(row, 0, data.Scan0 + y * data.Stride, row.Length);
-                }
+                rgba[d] = rgb[s];
+                rgba[d + 1] = rgb[s + 1];
+                rgba[d + 2] = rgb[s + 2];
+                rgba[d + 3] = 255;
             }
-            finally
-            {
-                image.UnlockBits(data);
-            }
-            using var output = new MemoryStream();
-            image.Save(output, ImageFormat.Png);
-            return Convert.ToBase64String(output.ToArray());
+            Marshal.Copy(rgba, 0, bitmap.GetPixels(), rgba.Length);
+            using var image = SKImage.FromBitmap(bitmap);
+            using var encoded = image.Encode(SKEncodedImageFormat.Png, 100);
+            return Convert.ToBase64String(encoded.ToArray());
         }
 
         private void ClearKeys()

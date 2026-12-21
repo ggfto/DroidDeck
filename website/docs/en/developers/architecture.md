@@ -36,6 +36,13 @@ DroidDeck/
 - **Localization**: `Lib/Localization.cs` — `L.T("…")` answers in the request's language, read from the same `app/assets/i18n/*.json` files as the app (embedded in the executable); missing strings fall back to English.
 - **Discovery**: `Lib/DiscoveryServer.cs` — UDP 7573 responder.
 - **Static web**: the Flutter web build is served from `wwwroot/`.
+- **Cross-platform (in progress)**: the core (HTTP, SignalR, profiles, network integrations) is
+  already portable; Windows-only pieces sit behind `Lib/PlatformInfo.cs` and per-service guards —
+  the WinForms tray (other systems run headless), WinRT media, WASAPI mixer, Voicemeeter,
+  performance counters, DPAPI, netsh and the foreground watcher degrade or don't register off
+  Windows. Network/disk/ping monitors and Linux RAM (`/proc/meminfo`) already run elsewhere;
+  media (MPRIS/MediaRemote), input (ydotool/uinput, accessibility) and the systray are the next
+  steps, one system at a time.
 
 ## App (`app/`)
 

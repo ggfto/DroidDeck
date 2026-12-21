@@ -3,7 +3,6 @@ using System.Linq;
 using DroidDeck;
 using DroidDeck.Audio;
 using Moq;
-using NAudio.CoreAudioApi;
 using Xunit;
 
 namespace DroidDeck.Tests
@@ -39,7 +38,7 @@ namespace DroidDeck.Tests
             device.SetupGet(d => d.Id).Returns("dispositivo-de-teste");
             device.SetupGet(d => d.FriendlyName).Returns("Alto-falantes (Teste)");
             device.SetupGet(d => d.DeviceFriendlyName).Returns("Placa de Teste");
-            device.SetupGet(d => d.DataFlow).Returns(DataFlow.Render);
+            device.SetupGet(d => d.DataFlow).Returns(AudioDataFlow.Render);
             device.SetupGet(d => d.MasterVolumeLevelScalar).Returns(1.0f);
             device.SetupGet(d => d.Mute).Returns(false);
             device.SetupGet(d => d.Sessions).Returns(sessions.ToList());
@@ -105,7 +104,7 @@ namespace DroidDeck.Tests
         {
             // Só dispositivos de saída montam canais; entrada não tem sessão por app.
             var device = FakeRenderDevice(FakeSession(System.Environment.ProcessId).Object);
-            device.SetupGet(d => d.DataFlow).Returns(DataFlow.Capture);
+            device.SetupGet(d => d.DataFlow).Returns(AudioDataFlow.Capture);
 
             var master = new MixerMaster(device.Object);
 

@@ -47,6 +47,11 @@ namespace DroidDeck.Services
 
         protected override async Task ExecuteAsync(CancellationToken stoppingToken)
         {
+            if (!OperatingSystem.IsWindows())
+            {
+                _logger.LogWarning("ForegroundWatcher: troca de perfil pelo app em foco ainda é só do Windows.");
+                return;
+            }
             var ownPid = (uint)Environment.ProcessId;
             while (!stoppingToken.IsCancellationRequested)
             {

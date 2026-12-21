@@ -43,6 +43,7 @@ namespace DroidDeck.Lib.Input
 
         public void Start()
         {
+            if (!OperatingSystem.IsWindows()) return; // hook de teclado é do Windows por enquanto
             Stop();
             lock (_lock) _events.Clear();
             _held = KeyModifiers.None;

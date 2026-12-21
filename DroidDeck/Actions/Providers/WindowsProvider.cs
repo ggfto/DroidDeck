@@ -9,8 +9,10 @@ using DroidDeck.Hubs;
 using DroidDeck.Lib;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.Logging;
+#if WINDOWS
 using NAudio.CoreAudioApi;
 using NAudio.CoreAudioApi.Interfaces;
+#endif
 
 namespace DroidDeck.Actions.Providers
 {
@@ -21,19 +23,26 @@ namespace DroidDeck.Actions.Providers
     /// O estado (dispositivos padrao atuais) acompanha trocas feitas fora do deck: o
     /// Windows avisa pelo IMMNotificationClient.
     /// </summary>
+#if WINDOWS
     public sealed class WindowsProvider : IStatefulActionProvider, IMMNotificationClient, IDisposable
+#else
+    public sealed class WindowsProvider : IStatefulActionProvider, IDisposable
+#endif
     {
         public const string None = "none";
 
         private readonly IHubContext<DeckHub> _hub;
         private readonly ILogger<WindowsProvider> _logger;
+#if WINDOWS
         private readonly MMDeviceEnumerator? _enumerator;
         private System.Threading.Timer? _debounce;
+#endif
 
         public WindowsProvider(IHubContext<DeckHub> hub, ILogger<WindowsProvider> logger)
         {
             _hub = hub;
             _logger = logger;
+#if WINDOWS
             try
             {
                 _enumerator = new MMDeviceEnumerator();
@@ -43,6 +52,7 @@ namespace DroidDeck.Actions.Providers
             {
                 _logger.LogWarning(ex, "Windows: sem aviso de troca de dispositivo padrao");
             }
+#endif
         }
 
         public string Type => "windows";
@@ -152,6 +162,7 @@ namespace DroidDeck.Actions.Providers
             try { await _hub.Clients.All.SendAsync(StateEvent, GetState()); } catch { }
         }
 
+#if WINDOWS
         // ---- IMMNotificationClient: troca feita fora do deck (bandeja do Windows, outro app) ----
 
         public void OnDefaultDeviceChanged(DataFlow flow, Role role, string defaultDeviceId)
@@ -165,12 +176,15 @@ namespace DroidDeck.Actions.Providers
         public void OnDeviceAdded(string pwstrDeviceId) { }
         public void OnDeviceRemoved(string deviceId) { }
         public void OnPropertyValueChanged(string pwstrDeviceId, PropertyKey key) { }
+#endif
 
         public void Dispose()
         {
+#if WINDOWS
             try { _enumerator?.UnregisterEndpointNotificationCallback(this); } catch { }
             _enumerator?.Dispose();
             _debounce?.Dispose();
+#endif
         }
 
         // ---- Win32 ----

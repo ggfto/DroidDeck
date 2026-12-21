@@ -1,8 +1,6 @@
 using System;
 using System.Collections.Generic;
-using System.Drawing;
-using System.Drawing.Drawing2D;
-using System.Drawing.Imaging;
+using SkiaSharp;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
@@ -534,31 +532,29 @@ namespace DroidDeck.Services
         // Le so o cabecalho, sem decodificar os pixels.
         private static bool TooLarge(byte[] bytes)
         {
-            using var input = new MemoryStream(bytes);
-            using var header = System.Drawing.Image.FromStream(input,
-                useEmbeddedColorManagement: false, validateImageData: false);
-            return header.Width > MaxImageDimension || header.Height > MaxImageDimension;
+            using var codec = SKCodec.Create(new MemoryStream(bytes));
+            if (codec == null) throw new InvalidOperationException("Imagem invalida.");
+            return codec.Info.Width > MaxImageDimension || codec.Info.Height > MaxImageDimension;
         }
 
         /// <summary>Reduz para 144 px em PNG (as imagens da Elgato chegam a 288 px).</summary>
         private static string Resize(byte[] bytes)
         {
-            using var input = new MemoryStream(bytes);
-            using var source = System.Drawing.Image.FromStream(input);
+            using var codec = SKCodec.Create(new MemoryStream(bytes));
+            if (codec == null) throw new InvalidOperationException("Imagem invalida.");
             // GIF animado vai como esta: reduzir perderia a animacao.
-            if (source.RawFormat.Equals(ImageFormat.Gif) && bytes.Length <= 2 * 1024 * 1024)
+            if (codec.EncodedFormat == SKEncodedImageFormat.Gif && bytes.Length <= 2 * 1024 * 1024)
                 return Convert.ToBase64String(bytes);
-            if (source.Width <= IconSize && source.Height <= IconSize && source.RawFormat.Equals(ImageFormat.Png))
+            if (codec.Info.Width <= IconSize && codec.Info.Height <= IconSize && codec.EncodedFormat == SKEncodedImageFormat.Png)
                 return Convert.ToBase64String(bytes);
-            using var bitmap = new Bitmap(IconSize, IconSize);
-            using (var g = Graphics.FromImage(bitmap))
-            {
-                g.InterpolationMode = InterpolationMode.HighQualityBicubic;
-                g.DrawImage(source, 0, 0, IconSize, IconSize);
-            }
-            using var output = new MemoryStream();
-            bitmap.Save(output, ImageFormat.Png);
-            return Convert.ToBase64String(output.ToArray());
+            using var source = SKBitmap.Decode(codec);
+            if (source == null) throw new InvalidOperationException("Imagem invalida.");
+            var info = new SKImageInfo(IconSize, IconSize, SKColorType.Rgba8888, SKAlphaType.Premul);
+            using var resized = source.Resize(info, new SKSamplingOptions(SKCubicResampler.CatmullRom));
+            if (resized == null) throw new InvalidOperationException("Falha ao redimensionar imagem.");
+            using var image = SKImage.FromBitmap(resized);
+            using var encoded = image.Encode(SKEncodedImageFormat.Png, 100);
+            return Convert.ToBase64String(encoded.ToArray());
         }
     }
 }

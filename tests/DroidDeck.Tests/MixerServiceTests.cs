@@ -22,12 +22,12 @@ namespace DroidDeck.Tests
             fakeDevice.SetupGet(d => d.Id).Returns("device-1");
             fakeDevice.SetupGet(d => d.FriendlyName).Returns("Device 1 (Test)");
             fakeDevice.SetupGet(d => d.DeviceFriendlyName).Returns("DeviceFriendly");
-            fakeDevice.SetupGet(d => d.DataFlow).Returns(NAudio.CoreAudioApi.DataFlow.Render);
+            fakeDevice.SetupGet(d => d.DataFlow).Returns(AudioDataFlow.Render);
             fakeDevice.SetupGet(d => d.MasterVolumeLevelScalar).Returns(1.0f);
             fakeDevice.SetupGet(d => d.Mute).Returns(false);
             fakeDevice.Setup(d => d.Sessions).Returns(new List<IAudioSession>());
 
-            mockEnum.Setup(e => e.EnumerateAudioEndPoints(NAudio.CoreAudioApi.DataFlow.Render, NAudio.CoreAudioApi.DeviceState.Active))
+            mockEnum.Setup(e => e.EnumerateAudioEndPoints(AudioDataFlow.Render, AudioDeviceState.Active))
                     .Returns(new List<IAudioDevice> { fakeDevice.Object });
 
             var svc = new MixerService(mockLogger.Object, mockEnum.Object);

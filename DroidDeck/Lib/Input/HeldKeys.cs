@@ -177,19 +177,40 @@ namespace DroidDeck.Lib.Input
         // Painel de Controle > Teclado: atraso 0..3 = 250..1000 ms; velocidade 0..31 = ~2,5..30 por segundo.
         private static TimeSpan SystemRepeatDelay()
         {
-            try { return TimeSpan.FromMilliseconds(250 * (1 + System.Windows.Forms.SystemInformation.KeyboardDelay)); }
-            catch { return TimeSpan.FromMilliseconds(500); }
+            if (OperatingSystem.IsWindows())
+            {
+                try
+                {
+                    if (SystemParametersInfo(SpiGetKeyboardDelay, 0, out int delay, 0))
+                        return TimeSpan.FromMilliseconds(250 * (1 + Math.Clamp(delay, 0, 3)));
+                }
+                catch { }
+            }
+            return TimeSpan.FromMilliseconds(500);
         }
 
         private static TimeSpan SystemRepeatInterval()
         {
-            try
+            if (OperatingSystem.IsWindows())
             {
-                var perSecond = 2.5 + System.Windows.Forms.SystemInformation.KeyboardSpeed * (27.5 / 31);
-                return TimeSpan.FromMilliseconds(1000 / perSecond);
+                try
+                {
+                    if (SystemParametersInfo(SpiGetKeyboardSpeed, 0, out int speed, 0))
+                    {
+                        var perSecond = 2.5 + Math.Clamp(speed, 0, 31) * (27.5 / 31);
+                        return TimeSpan.FromMilliseconds(1000 / perSecond);
+                    }
+                }
+                catch { }
             }
-            catch { return TimeSpan.FromMilliseconds(33); }
+            return TimeSpan.FromMilliseconds(33);
         }
+
+        private const uint SpiGetKeyboardDelay = 0x0016;
+        private const uint SpiGetKeyboardSpeed = 0x000A;
+
+        [System.Runtime.InteropServices.DllImport("user32.dll", SetLastError = true)]
+        private static extern bool SystemParametersInfo(uint uiAction, uint uiParam, out int pvParam, uint fWinIni);
 
         public void Dispose() => _repeatTimer.Dispose();
     }

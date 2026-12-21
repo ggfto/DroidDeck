@@ -37,12 +37,25 @@ Gauges change colour with load: **green** up to 60 %, **orange** above 60 %, **r
 
 | Information | Shows | Options |
 |---|---|---|
-| **Clock** | The phone's time and date. | 24-hour, seconds, date. |
+| **Clock** | The phone's time and date, digital or analog (hands). | Style (digital or analog); 24-hour (digital only), seconds, date (short, with year or spelled out). |
+| **Time progress** | How much of the day, week, month or year has passed, with a bar and what's left. Computed on the phone. | Period (day, week, month, year). |
 | **Weather** | Temperature and a weather icon, from [Open-Meteo](https://open-meteo.com) (no account). Updates every 15 min. | City; Fahrenheit. |
+| **Weather forecast** | Seven days: weekday, weather icon and low/high, from Open-Meteo. Updates every 15 min. | City; Fahrenheit. |
+| **World clock** | The time in other cities, with "tomorrow"/"yesterday" when their day has rolled over. | Cities (several). |
+| **Sun & moon** | Today's sunrise/sunset with a countdown and the moon phase, from Open-Meteo. | City. |
+| **News feed** | Headlines from an RSS or Atom feed, with each one's age. The PC fetches it. | Feed address; refresh every (seconds). |
+| **PC processes** | The apps using the most memory on this PC right now. Refreshes every 15 seconds. | — (no options) |
+| **Photo frame** | One photo at a time from a folder on the PC, switching on its own. | Photo folder; switch every (seconds). |
+| **Webcam** | One frame at a time from a camera: HTTP snapshot, RTSP through ffmpeg on the PC, or an OBS source/scene (with OBS open and connected). | OBS source (optional), camera address; refresh every (seconds). |
+| **Trackpad** | Dragging your finger moves the PC's mouse; the buttons below are left and right click. | — (no options) |
+| **Voice dictation** | Speak into the phone's microphone and the text gets typed into the focused app on the PC. | — (no options) |
+| **Phone camera** | Streams this phone's camera to the PC (tap the icon to start/stop). In OBS it shows up as a browser source at `http://localhost:4787/api/webcam/page`. | — (no options) |
 | **Now playing** | Cover, track and artist of what's playing in Windows (Spotify, browser, players). | Tap toggles play/pause (can be turned off in the editor) |
 | **AI sessions** | Recent Claude Code, Codex and OpenCode sessions on this PC: folder, model, tokens and how long ago; the running one gets a green dot. | Filter by tool |
 | **Site status** | Whether the site answered, the HTTP code and latency (green/red dot). | Site address |
-| **Calendar** | Upcoming events from a public .ics calendar. | Calendar address (ICS) |
+| **Calendar** | Upcoming events from a public .ics calendar, one per row with dividers between them. On a tall button, each event also shows its date (day and month in the left block, weekday and time on the second line) and more events fit. Several addresses can be combined, one per line. For Google Calendar, use the **secret** iCalendar-format address — the public one returns 404 for private calendars. | Calendar address (ICS) |
+| **Month calendar** | The current month as a grid, with today highlighted; on a smaller button (under 2×2), it shows today's date big instead. With an optional ICS address, days with events get a little dot on the grid. | First day of the week (Monday or Sunday); show days from other months; optional calendar address (ICS). |
+| **Phone calendar** | Upcoming events from the calendars synced on this phone, drawn like the Calendar button. Useful for a corporate calendar with no public/private link: the account only needs to sync on the device. On Android the app asks for calendar read permission the first time; in a browser it is not available. | — (no options) |
 | **Notes** | A short text edited in the configurator (the first lines on the button). | Text |
 | **Checklist** | A list of items (`[x]` done) edited in the configurator. | Items (one per line) |
 | **Command output (PC)** | What a `cmd` command prints. | Command, template, interval. |
@@ -80,7 +93,7 @@ the **Tool** and what to show:
 
 | Show | What appears | Where it comes from |
 |---|---|---|
-| **Plan limits** | One bar for the **5-hour** window and one for the **week**, with the percentage used. A taller button also shows when each one resets ("resets 17:40", "resets Mon 10:00"). | **Claude**: the same query Claude Code's `/usage` makes, with the login it saved on the PC. **Codex**: the latest limits Codex logged on the PC. **LiteLLM**: the budget (USD) of the key saved on this PC. **FreeLLMAPI**: this month's tokens/requests against the keys' monthly caps. |
+| **Plan limits** | One bar for the **5-hour** window and one for the **week**, with the percentage used. A taller button also shows when each one resets ("resets 17:40", "resets Mon 10:00"). | **Claude**: the same query Claude Code's `/usage` makes, with the login it saved on the PC. **Codex**: the latest limits Codex logged on the PC. **LiteLLM**: the spend (USD) of the key saved on this PC — in **Usage** mode, just the spend; in **Budget** mode, the spend against the cap, with a bar. **FreeLLMAPI**: this month's tokens/requests against the keys' monthly caps. |
 | **Tokens** | The total for **today** and the **last 7 days** ("187M", "7 days: 1.1B"). | The logs the tool keeps on the PC: `~/.claude/projects` and `~/.codex/sessions`; **OpenCode**: its database at `~/.local/share/opencode/opencode.db`; **FreeLLMAPI**: the **month** total, not today/last 7 days. |
 
 - Tokens update every minute; Claude's limits every 5 minutes (Anthropic refuses frequent queries, and
@@ -106,11 +119,13 @@ the **Tool** and what to show:
   `http://localhost:4000`, FreeLLMAPI at `http://localhost:3001`). The **key** is set in the
   **Gateway key** field of the PC configurator itself: it stays encrypted on this PC only and
   never goes to the phone (saving empty clears it). Or set `LITELLM_API_KEY`/`LITELLM_BASE_URL`
-  and `FREELLMAPI_API_KEY`/`FREELLMAPI_BASE_URL` in the environment. LiteLLM shows only the
-  dollar budget (with no cap on the key, you get the spend without a bar); FreeLLMAPI shows the month.
+  and `FREELLMAPI_API_KEY`/`FREELLMAPI_BASE_URL` in the environment. LiteLLM has its own choice
+  (**Show from LiteLLM**): **Usage** (default) shows just the dollar spend, and **Budget**
+  shows the spend against the cap (with no cap on the key, you get the spend without a bar);
+  FreeLLMAPI shows the month.
 - **Several tools in one button**: pick more than one under **Tool** — each gets its own section,
-  stacked (OpenCode always shows tokens and LiteLLM always the budget; the others follow the
-  chosen mode). If one fails (e.g. the Claude login expired), the error appears in its section
+  stacked (OpenCode always shows tokens and LiteLLM in the mode chosen under **Show from
+  LiteLLM**; the others follow the chosen mode). If one fails (e.g. the Claude login expired), the error appears in its section
   only, without hiding the others. A tall or wide button fits more sections.
 - Different folders: DroidDeck honors `CLAUDE_CONFIG_DIR` and `CODEX_HOME`; for OpenCode,
   `OPENCODE_DB` (the database file) and `XDG_DATA_HOME`.

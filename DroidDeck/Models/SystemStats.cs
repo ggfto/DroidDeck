@@ -15,6 +15,10 @@ namespace DroidDeck.Models
         /// <summary>Ping até o gateway em ms; null quando não respondeu na última tentativa.</summary>
         public double? PingMs { get; set; }
 
+        /// <summary>Bateria do notebook (%, carregando); null sem bateria ou fora do Windows.</summary>
+        public float? BatteryPercent { get; set; }
+        public bool? BatteryCharging { get; set; }
+
         // Históricos para o app desenhar as barrinhas: uma amostra por tick (1 s), máx. 60.
         public List<double> CpuHistory { get; set; } = new();
         public List<double> GpuHistory { get; set; } = new();

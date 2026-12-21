@@ -40,10 +40,22 @@ namespace DroidDeck.Services
         public Func<DateTime> Now { get; set; } = () => DateTime.UtcNow;
 
         /// <summary>Chamado quando uma contagem termina (beep no PC). Trocavel nos testes.</summary>
-        public Action<TimerEntry> OnFinished { get; set; } = _ =>
+        public Action<TimerEntry> OnFinished { get; set; } = _ => PlaySystemExclamation();
+
+        private static void PlaySystemExclamation()
         {
-            try { System.Media.SystemSounds.Exclamation.Play(); } catch { }
-        };
+            try
+            {
+                if (OperatingSystem.IsWindows())
+                    MessageBeep(0x00000030); // MB_ICONEXCLAMATION
+                else
+                    Console.Write('\a');
+            }
+            catch { }
+        }
+
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        private static extern bool MessageBeep(uint uType);
 
         public TimerService(ILogger<TimerService> logger, IHubContext<DeckHub> hub)
         {

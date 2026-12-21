@@ -3,8 +3,8 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
-using System.Drawing.Imaging;
 using System.IO;
+using SkiaSharp;
 using System.IO.Compression;
 using System.Linq;
 using System.Net.WebSockets;
@@ -30,11 +30,13 @@ namespace DroidDeck.Tests
 
         public static byte[] Png(int width, int height, Color? color = null)
         {
-            using var bitmap = new Bitmap(width, height);
-            using (var g = Graphics.FromImage(bitmap)) g.Clear(color ?? Color.Red);
-            using var ms = new MemoryStream();
-            bitmap.Save(ms, ImageFormat.Png);
-            return ms.ToArray();
+            var c = color ?? Color.Red;
+            var info = new SKImageInfo(width, height, SKColorType.Rgba8888, SKAlphaType.Premul);
+            using var surface = SKSurface.Create(info);
+            surface.Canvas.Clear(new SKColor(c.R, c.G, c.B, c.A));
+            using var image = surface.Snapshot();
+            using var encoded = image.Encode(SKEncodedImageFormat.Png, 100);
+            return encoded.ToArray();
         }
 
         public static string Manifest(string id = Id, string version = "1.0.0.0", string codePath = "bin/plugin.js",

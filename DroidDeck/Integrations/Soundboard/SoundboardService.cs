@@ -11,9 +11,11 @@ using System.Threading.Tasks;
 using DroidDeck.Hubs;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.Logging;
+#if WINDOWS
 using NAudio.CoreAudioApi;
 using NAudio.Wave;
 using NAudio.Wave.SampleProviders;
+#endif
 
 namespace DroidDeck.Services
 {
@@ -72,10 +74,13 @@ namespace DroidDeck.Services
 
         // Playbacks ativos (cabo + monitor). Protegido por _lock.
         private readonly object _lock = new();
+#if WINDOWS
         private readonly List<ActivePlayback> _active = new();
+#endif
 
         public string? NowPlayingTitle { get; private set; }
 
+#if WINDOWS
         private sealed class ActivePlayback
         {
             public required IWavePlayer Output { get; init; }
@@ -88,6 +93,7 @@ namespace DroidDeck.Services
             /// </summary>
             public MMDevice? Device { get; init; }
         }
+#endif
 
         public SoundboardService(
             ILogger<SoundboardService> logger,
@@ -301,6 +307,7 @@ namespace DroidDeck.Services
             // Para o que estiver tocando (1 som por vez).
             StopAll(broadcast: false);
 
+#if WINDOWS
             var cfg = LoadConfig();
             float vol = Math.Clamp(cfg.Volume, 0, 100) / 100f;
 
@@ -341,10 +348,14 @@ namespace DroidDeck.Services
                 }
                 NowPlayingTitle = _active.Count > 0 ? (title ?? "") : null;
             }
+#else
+            _logger.LogWarning("Soundboard: playback de áudio ({Path}) ainda não suportado fora do Windows.", path);
+#endif
 
             await BroadcastAsync();
         }
 
+#if WINDOWS
         private MMDevice? ResolveDevice(string? id)
         {
             if (string.IsNullOrWhiteSpace(id)) return null;
@@ -379,9 +390,11 @@ namespace DroidDeck.Services
             }
             if (becameEmpty) _ = BroadcastAsync();
         }
+#endif
 
         public void StopAll(bool broadcast = true)
         {
+#if WINDOWS
             List<ActivePlayback> toStop;
             lock (_lock)
             {
@@ -397,6 +410,9 @@ namespace DroidDeck.Services
                 try { pb.Reader.Dispose(); } catch { }
                 try { pb.Device?.Dispose(); } catch { }
             }
+#else
+            lock (_lock) { NowPlayingTitle = null; }
+#endif
             if (broadcast) _ = BroadcastAsync();
         }
 
@@ -404,6 +420,7 @@ namespace DroidDeck.Services
         public List<object> GetOutputDevices()
         {
             var list = new List<object>();
+#if WINDOWS
             try
             {
                 using var en = new MMDeviceEnumerator();
@@ -420,6 +437,7 @@ namespace DroidDeck.Services
             {
                 _logger.LogWarning(ex, "Falha ao enumerar dispositivos de saída");
             }
+#endif
             return list;
         }
 

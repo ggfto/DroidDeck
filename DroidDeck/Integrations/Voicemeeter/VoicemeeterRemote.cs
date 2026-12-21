@@ -117,6 +117,7 @@ namespace DroidDeck.Integrations
         /// <summary>Caminho da DLL: pasta do desinstalador no registro, senao a pasta padrao.</summary>
         public static string? FindDll()
         {
+            if (!OperatingSystem.IsWindows()) return null;
             var file = Environment.Is64BitProcess ? "VoicemeeterRemote64.dll" : "VoicemeeterRemote.dll";
             string? fromRegistry = null;
             try

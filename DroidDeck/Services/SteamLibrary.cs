@@ -1,12 +1,10 @@
 using System;
 using System.Collections.Generic;
-using System.Drawing;
-using System.Drawing.Drawing2D;
-using System.Drawing.Imaging;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
 using Microsoft.Win32;
+using SkiaSharp;
 
 namespace DroidDeck.Services
 {
@@ -32,6 +30,17 @@ namespace DroidDeck.Services
             {
                 try
                 {
+                    if (!OperatingSystem.IsWindows())
+                    {
+                        var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+                        foreach (var candidate in OperatingSystem.IsLinux()
+                            ? new[] { Path.Combine(home, ".steam", "steam"), Path.Combine(home, ".local", "share", "Steam") }
+                            : new[] { Path.Combine(home, "Library", "Application Support", "Steam") })
+                        {
+                            if (Directory.Exists(candidate)) return Path.GetFullPath(candidate);
+                        }
+                        return null;
+                    }
                     using var key = Registry.CurrentUser.OpenSubKey(@"Software\Valve\Steam");
                     var path = key?.GetValue("SteamPath") as string;
                     return path != null && Directory.Exists(path) ? Path.GetFullPath(path) : null;
@@ -105,24 +114,22 @@ namespace DroidDeck.Services
 
             try
             {
-                using var source = Image.FromFile(file);
+                using var source = SKBitmap.Decode(file);
+                if (source == null || source.Width <= 0 || source.Height <= 0) return null;
                 // Recorte quadrado no centro; numa capa vertical, um pouco acima do meio,
                 // onde costuma ficar o personagem/arte principal.
                 var side = Math.Min(source.Width, source.Height);
                 var x = (source.Width - side) / 2;
                 var y = source.Height > source.Width ? (source.Height - side) / 3 : (source.Height - side) / 2;
 
-                using var bmp = new Bitmap(size, size);
-                using (var g = Graphics.FromImage(bmp))
-                {
-                    g.InterpolationMode = InterpolationMode.HighQualityBicubic;
-                    g.SmoothingMode = SmoothingMode.HighQuality;
-                    g.PixelOffsetMode = PixelOffsetMode.HighQuality;
-                    g.DrawImage(source, new Rectangle(0, 0, size, size), new Rectangle(x, y, side, side), GraphicsUnit.Pixel);
-                }
-                using var ms = new MemoryStream();
-                bmp.Save(ms, ImageFormat.Png);
-                return Convert.ToBase64String(ms.ToArray());
+                var info = new SKImageInfo(size, size, SKColorType.Rgba8888, SKAlphaType.Premul);
+                using var surface = SKSurface.Create(info);
+                using var srcImage = SKImage.FromBitmap(source);
+                surface.Canvas.DrawImage(srcImage, new SKRect(x, y, x + side, y + side), new SKRect(0, 0, size, size),
+                    new SKSamplingOptions(SKCubicResampler.CatmullRom));
+                using var snap = surface.Snapshot();
+                using var encoded = snap.Encode(SKEncodedImageFormat.Png, 100);
+                return Convert.ToBase64String(encoded.ToArray());
             }
             catch
             {

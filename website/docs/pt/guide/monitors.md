@@ -38,12 +38,25 @@ Os medidores mudam de cor conforme a carga: **verde** até 60 %, **laranja** aci
 
 | Informação | Mostra | Opções |
 |---|---|---|
-| **Relógio** | Hora e data do celular. | 24 horas, segundos, data. |
+| **Relógio** | Hora e data do celular, digital ou analógico (ponteiros). | Estilo (digital ou analógico); 24 horas (só no digital), segundos, data (curta, com ano ou por extenso). |
+| **Progresso do tempo** | Quanto do dia, da semana, do mês ou do ano já passou, com barra e o que falta. Calculado no celular. | Período (dia, semana, mês, ano). |
 | **Clima** | Temperatura e ícone do tempo, pelo [Open-Meteo](https://open-meteo.com) (sem conta). Atualiza a cada 15 min. | Cidade; Fahrenheit. |
+| **Previsão do tempo** | Sete dias: dia da semana, ícone do tempo e mínima/máxima, pelo Open-Meteo. Atualiza a cada 15 min. | Cidade; Fahrenheit. |
+| **Relógio mundial** | A hora em outras cidades, com "amanhã"/"ontem" quando lá já virou o dia. | Cidades (várias). |
+| **Sol e lua** | Nascer/pôr do sol de hoje com contagem regressiva e a fase da lua, pelo Open-Meteo. | Cidade. |
+| **Feed de notícias** | Manchetes de um feed RSS ou Atom, com a idade de cada uma. O PC busca. | Endereço do feed; atualizar a cada (segundos). |
+| **Processos do PC** | Os apps que mais usam memória neste PC agora. Atualiza a cada 15 segundos. | — (sem opções) |
+| **Porta-retrato** | Uma foto de uma pasta do PC por vez, trocando sozinha no intervalo escolhido. | Pasta das fotos; trocar a cada (segundos). |
+| **Webcam** | Um quadro por vez de uma câmera: foto HTTP (instantâneo), RTSP pelo ffmpeg instalado no PC, ou uma fonte/cena do OBS (com ele aberto e conectado). | Fonte do OBS (opcional), endereço da câmera; atualizar a cada (segundos). |
+| **Trackpad** | Arrastar o dedo move o mouse do PC; os botões embaixo são clique esquerdo e direito. | — (sem opções) |
+| **Ditado por voz** | Falar no microfone do celular e o texto sair digitado no app em foco no PC. | — (sem opções) |
+| **Câmera do celular** | Transmite a câmera deste celular para o PC (toque no ícone para ligar/desligar). No OBS, aparece como fonte de navegador em `http://localhost:4787/api/webcam/page`. | — (sem opções) |
 | **Tocando agora** | Capa, faixa e artista do que toca no Windows (Spotify, navegador, players). | Toque alterna play/pause (dá pra desligar no editor) |
 | **Sessões de IA** | Sessões recentes do Claude Code, Codex e OpenCode neste PC: pasta, modelo, tokens e há quanto tempo; a em andamento ganha pontinho verde. | Filtrar por ferramenta |
 | **Status do site** | Se o site respondeu, o código HTTP e a latência (ponto verde/vermelho). | Endereço do site |
-| **Calendário** | Os próximos eventos de um calendário .ics público. | Endereço do calendário (ICS) |
+| **Calendário** | Os próximos eventos de um calendário .ics público, um por linha com divisórias entre eles. Num botão alto, cada evento mostra também a data (dia e mês no bloco da esquerda, dia da semana e hora na segunda linha) e cabem mais eventos. Vários endereços podem ser juntos, um por linha. No Google Agenda, use o endereço **secreto** em formato iCalendar — o público retorna 404 para agendas privadas. | Endereço do calendário (ICS) |
+| **Calendário do mês** | O mês atual em grade, com hoje destacado; num botão menor (menos de 2×2), mostra o dia de hoje grande. Com um endereço ICS opcional, os dias com eventos ganham um pontinho na grade. | Primeiro dia da semana (segunda ou domingo); mostrar dias de outros meses; endereço do calendário (ICS) opcional. |
+| **Calendário do celular** | Os próximos eventos das agendas sincronizadas neste celular, com o mesmo desenho do Calendário. Útil para agenda corporativa sem link público/privado: basta a conta sincronizar no aparelho. No Android, o app pede permissão de leitura de calendário na primeira vez; no navegador, não está disponível. | — (sem opções) |
 | **Notas** | Um texto curto editado no configurador (as primeiras linhas no botão). | Texto |
 | **Checklist** | Lista de itens (`[x]` feitos) editada no configurador. | Itens (um por linha) |
 | **Saída de um comando (PC)** | O que um comando do `cmd` escreve. | Comando, modelo, intervalo. |
@@ -81,7 +94,7 @@ Code, do Codex ou do OpenCode, e quanto já gastou nos seus gateways LiteLLM/Fre
 
 | Mostrar | O que aparece | De onde vem |
 |---|---|---|
-| **Limites do plano** | Uma barra para a janela de **5 horas** e outra para a **semana**, com a porcentagem já usada. Em botão mais alto aparece também quando cada uma zera ("zera 17:40", "zera seg 10:00"). | **Claude**: a mesma consulta que o `/usage` do Claude Code faz, com o login que ele salvou no PC. **Codex**: o último registro de limites que o Codex gravou no PC. **LiteLLM**: o orçamento (USD) da chave cadastrada neste PC. **FreeLLMAPI**: tokens e requisições do mês contra o teto mensal das chaves. |
+| **Limites do plano** | Uma barra para a janela de **5 horas** e outra para a **semana**, com a porcentagem já usada. Em botão mais alto aparece também quando cada uma zera ("zera 17:40", "zera seg 10:00"). | **Claude**: a mesma consulta que o `/usage` do Claude Code faz, com o login que ele salvou no PC. **Codex**: o último registro de limites que o Codex gravou no PC. **LiteLLM**: o gasto (USD) da chave cadastrada neste PC — no modo **Uso**, só o gasto; no modo **Orçamento**, o gasto contra o teto, com barra. **FreeLLMAPI**: tokens e requisições do mês contra o teto mensal das chaves. |
 | **Tokens** | O total de **hoje** e dos **últimos 7 dias** ("187 mi", "7 dias: 1,1 bi"). | Os registros que a ferramenta grava no PC: `~/.claude/projects` e `~/.codex/sessions`; **OpenCode**: o banco `~/.local/share/opencode/opencode.db`; **FreeLLMAPI**: o acumulado do **mês**, não de hoje/semana. |
 
 - Os tokens atualizam a cada minuto; os limites do Claude, a cada 5 minutos (a Anthropic recusa consultas
@@ -108,11 +121,13 @@ Code, do Codex ou do OpenCode, e quanto já gastou nos seus gateways LiteLLM/Fre
   `http://localhost:4000`, FreeLLMAPI em `http://localhost:3001`). A **chave** é cadastrada no
   campo **Chave do gateway** do próprio configurador: fica cifrada só neste PC e nunca vai para
   o celular (salvar vazio apaga). Quem prefere ambiente também pode usar `LITELLM_API_KEY`/
-  `LITELLM_BASE_URL` e `FREELLMAPI_API_KEY`/`FREELLMAPI_BASE_URL`. O LiteLLM mostra só o
-  orçamento em dólar (sem teto na chave, aparece o gasto sem barra); o FreeLLMAPI mostra o mês.
+  `LITELLM_BASE_URL` e `FREELLMAPI_API_KEY`/`FREELLMAPI_BASE_URL`. O LiteLLM tem a própria
+  escolha (**Mostrar do LiteLLM**): **Uso** (padrão) mostra só o gasto em dólar e **Orçamento**
+  mostra o gasto contra o teto (sem teto na chave, aparece o gasto sem barra); o FreeLLMAPI
+  mostra o mês.
 - **Várias ferramentas no mesmo botão**: dá pra marcar mais de uma em **Ferramenta** — cada uma
-  ganha sua seção, empilhadas (o OpenCode sempre em tokens e o LiteLLM sempre no orçamento; os
-  demais seguem o modo escolhido). Se uma falhar (ex.: o login do Claude expirou), o erro aparece
+  ganha sua seção, empilhadas (o OpenCode sempre em tokens e o LiteLLM no modo escolhido em
+  **Mostrar do LiteLLM**; os demais seguem o modo escolhido). Se uma falhar (ex.: o login do Claude expirou), o erro aparece
   só na seção dela, sem esconder as outras. Botão alto ou largo comporta mais seções.
 - Pastas diferentes: o DroidDeck respeita `CLAUDE_CONFIG_DIR` e `CODEX_HOME`; para o OpenCode,
   `OPENCODE_DB` (o arquivo do banco) e `XDG_DATA_HOME`.

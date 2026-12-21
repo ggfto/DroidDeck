@@ -1,11 +1,9 @@
-using System.Drawing;
-using System.Drawing.Drawing2D;
-using System.Drawing.Imaging;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Xml;
 using System.Xml.Linq;
 using DroidDeck.Services;
+using SkiaSharp;
 
 namespace DroidDeck.Plugins
 {
@@ -115,25 +113,19 @@ namespace DroidDeck.Plugins
         {
             try
             {
-                using var input = new MemoryStream(data);
-                using var source = Image.FromStream(input, useEmbeddedColorManagement: false, validateImageData: true);
+                using var source = SKBitmap.Decode(data);
+                if (source == null || source.Width <= 0 || source.Height <= 0) return null;
                 var scale = Math.Min(1.0, (double)maxSide / Math.Max(source.Width, source.Height));
                 var width = Math.Max(1, (int)Math.Round(source.Width * scale));
                 var height = Math.Max(1, (int)Math.Round(source.Height * scale));
-                using var target = new Bitmap(width, height, PixelFormat.Format32bppArgb);
-                using (var graphics = Graphics.FromImage(target))
-                {
-                    graphics.InterpolationMode = InterpolationMode.HighQualityBicubic;
-                    graphics.PixelOffsetMode = PixelOffsetMode.HighQuality;
-                    graphics.DrawImage(source, new Rectangle(0, 0, width, height));
-                }
-                using var output = new MemoryStream();
-                target.Save(output, ImageFormat.Png);
-                return DataUri("image/png", output.ToArray());
+                var info = new SKImageInfo(width, height, SKColorType.Rgba8888, SKAlphaType.Premul);
+                using var target = source.Resize(info, new SKSamplingOptions(SKCubicResampler.CatmullRom));
+                if (target == null) return null;
+                using var image = SKImage.FromBitmap(target);
+                using var encoded = image.Encode(SKEncodedImageFormat.Png, 100);
+                return encoded == null ? null : DataUri("image/png", encoded.ToArray());
             }
-            // O GDI+ responde arquivo corrompido com excecoes variadas.
-            catch (Exception ex) when (ex is ArgumentException or System.Runtime.InteropServices.ExternalException
-                                       or OutOfMemoryException or InvalidOperationException)
+            catch
             {
                 return null;
             }

@@ -18,7 +18,7 @@ roda jogos da Steam no Android — este **controla o PC**.
 
 | Pasta | O que é |
 |---|---|
-| `DroidDeck/` | Backend C# (.NET 8): WinForms (bandeja) + ASP.NET Core + SignalR. Serve a API e o configurador web. |
+| `DroidDeck/` | Backend C# (.NET 10): bandeja nativa multi-SO (sem WinForms) + ASP.NET Core + SignalR. Serve a API e o configurador web. |
 | `app/` | Flutter: runtime no celular **e** configurador web no navegador — o mesmo código. |
 | `tests/DroidDeck.Tests` | Testes do backend (xUnit). |
 | `app/test/` | Testes do app (Flutter). |
@@ -56,7 +56,7 @@ pip install -r website/requirements.txt   # uma vez
 cd website; mkdocs serve                  # ou mkdocs build --strict (é o que o CI roda)
 ```
 
-Requisitos: Windows 10 1809+ com .NET 8 SDK; Flutter stable (o CI fixa `3.47.9` — não assuma que
+Requisitos: Windows 10 1809+ (ou Linux/macOS no alvo `net10.0`) com .NET 10 SDK; Flutter stable (o CI fixa `3.47.9` — não assuma que
 versão mais nova é segura) + Android SDK/JDK 17 para o APK.
 
 ## Regras que valem pras duas metades

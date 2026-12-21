@@ -28,8 +28,9 @@ namespace DroidDeck.Services
     /// <item>OpenCode: tokens pelo banco SQLite dele (~/.local/share/opencode/opencode.db, tabelas
     /// session_message/message conforme a versão). Não há limites de plano: o OpenCode é um
     /// cliente e quem limita é o provedor atrás dele.</item>
-    /// <item>LiteLLM: orçamento (USD) da chave pela consulta /key/info do gateway. Sem tokens:
-    /// o resumo da chave não conta tokens.</item>
+    /// <item>LiteLLM: gasto (USD) da chave pela consulta /key/info do gateway; o modo
+    /// "uso" (padrão) mostra só o gasto e o "orçamento" mostra o gasto contra o teto.
+    /// Sem tokens: o resumo da chave não conta tokens.</item>
     /// <item>FreeLLMAPI: tokens e requisições do mês pela consulta /v1/usage do gateway, contra
     /// o teto mensal das chaves quando houver.</item>
     /// </list>
@@ -321,8 +322,12 @@ namespace DroidDeck.Services
             }
             using (resp)
             {
-                if (resp.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
+                if (resp.StatusCode == HttpStatusCode.Unauthorized)
                     throw new LocalizedException("{name} recusou a chave cadastrada.", ("name", name));
+                if (resp.StatusCode == HttpStatusCode.Forbidden)
+                    // Chave virtual do LiteLLM válida, mas sem permissão nesta rota
+                    // puramente de gestão (ex.: /key/info): só llm_api_routes liberadas.
+                    throw new LocalizedException("{name} recusou esta consulta para a chave cadastrada. Use uma chave com acesso de gestão ou libere a rota no gateway.", ("name", name));
                 if (!resp.IsSuccessStatusCode)
                     throw new LocalizedException("{name} não respondeu ({code}).", ("name", name), ("code", (int)resp.StatusCode));
                 return await resp.Content.ReadAsStringAsync();
@@ -419,40 +424,49 @@ namespace DroidDeck.Services
             return list;
         }
 
-        /// <summary>Modo efetivo de um provedor: OpenCode é sempre tokens; LiteLLM, sempre o orçamento.</summary>
-        private static string ModeOf(string provider, string show) =>
-            provider == LiteLlm ? "plan"
+        /// <summary>Modo efetivo de um provedor: OpenCode é sempre tokens; LiteLLM segue o
+        /// próprio parâmetro (litellm_show), não o "show" dos demais.</summary>
+        private static string ModeOf(string provider, string show, string liteLlmShow = "") =>
+            provider == LiteLlm ? LiteLlmMode(liteLlmShow)
             : provider == Opencode || show == "tokens" ? "tokens"
             : "plan";
+
+        /// <summary>LiteLLM: "usage" (padrão, e valor de perfis antigos/inválidos) mostra só
+        /// o gasto; "budget" mostra o gasto contra o teto, com barra quando há teto.</summary>
+        public static string LiteLlmMode(string? liteLlmShow) =>
+            string.Equals(liteLlmShow?.Trim(), "budget", StringComparison.OrdinalIgnoreCase) ? "budget" : "usage";
 
         /// <summary>
         /// Resolve cada provedor do botão. O erro localizado de um não derruba os outros: vira o
         /// Error da seção dele (num botão de um provedor só, quem chama relança — ver InfoService).
         /// </summary>
         public async Task<List<AiSection>> SectionsAsync(IReadOnlyList<string> providers, string show,
-            string liteLlmUrl = "", string freeLlmApiUrl = "")
+            string liteLlmUrl = "", string freeLlmApiUrl = "", string liteLlmShow = "")
         {
             var sections = new List<AiSection>();
             foreach (var provider in providers)
             {
-                try { sections.Add(await OneSectionAsync(provider, show, liteLlmUrl, freeLlmApiUrl)); }
+                try { sections.Add(await OneSectionAsync(provider, show, liteLlmUrl, freeLlmApiUrl, liteLlmShow)); }
                 catch (LocalizedException ex)
                 {
-                    sections.Add(new AiSection(provider, ModeOf(provider, show),
+                    sections.Add(new AiSection(provider, ModeOf(provider, show, liteLlmShow),
                         Array.Empty<InfoService.InfoRow>(), ex.Text));
                 }
             }
             return sections;
         }
 
-        private async Task<AiSection> OneSectionAsync(string provider, string show, string liteLlmUrl, string freeLlmApiUrl)
+        private async Task<AiSection> OneSectionAsync(string provider, string show, string liteLlmUrl, string freeLlmApiUrl, string liteLlmShow = "")
         {
             if (provider == LiteLlm)
             {
                 var budget = await BudgetAsync(liteLlmUrl);
-                return new AiSection(provider, "plan", new List<InfoService.InfoRow>
+                var mode = LiteLlmMode(liteLlmShow);
+                // "uso": só o gasto, sem barra nem teto. "orçamento": gasto contra o teto.
+                return new AiSection(provider, mode, new List<InfoService.InfoRow>
                 {
-                    new() { Key = "budget", Percent = budget.Max is > 0 ? Math.Round(budget.Spend / budget.Max.Value * 100) : null,
+                    new() { Key = mode == "budget" ? "budget" : "usage",
+                        Percent = mode == "budget" && budget.Max is > 0 ? Math.Round(budget.Spend / budget.Max.Value * 100) : null,
                         Text = "$" + budget.Spend.ToString("0.00", CultureInfo.InvariantCulture), ResetsAt = budget.ResetsAt },
                 });
             }
@@ -469,7 +483,7 @@ namespace DroidDeck.Services
                     rows[0].Percent = month.TokensPercent is { } tp ? Math.Round(tp) : null;
                     rows[1].Percent = month.RequestsPercent is { } rp ? Math.Round(rp) : null;
                 }
-                return new AiSection(provider, ModeOf(provider, show), rows);
+                return new AiSection(provider, ModeOf(provider, show, liteLlmShow), rows);
             }
             if (show == "tokens" || provider == Opencode)
             {

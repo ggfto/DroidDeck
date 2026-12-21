@@ -30,6 +30,8 @@ class SystemStats {
   final double netDown; // KB/s
   final double gpuUsage; // % (0-100)
   final double? pingMs; // ms até o gateway; null quando não respondeu
+  final double? batteryPercent; // % da bateria do notebook; null sem bateria
+  final bool? batteryCharging;
   final List<double> cpuHistory; // amostras de 1 s (máx. 60), da mais antiga pra mais nova
   final List<double> gpuHistory;
   final List<double> ramHistory;
@@ -46,6 +48,8 @@ class SystemStats {
     this.netDown = 0,
     this.gpuUsage = 0,
     this.pingMs,
+    this.batteryPercent,
+    this.batteryCharging,
     this.cpuHistory = const [],
     this.gpuHistory = const [],
     this.ramHistory = const [],
@@ -99,6 +103,10 @@ class SystemStats {
       netDown: parseDouble(json['netDownKBps'] ?? json['NetDownKBps']),
       gpuUsage: parseDouble(json['gpuUsage'] ?? json['GpuUsage']),
       pingMs: parseNullableDouble(json['pingMs'] ?? json['PingMs']),
+      batteryPercent: parseNullableDouble(json['batteryPercent'] ?? json['BatteryPercent']),
+      batteryCharging: json['batteryCharging'] is bool
+          ? json['batteryCharging'] as bool
+          : (json['BatteryCharging'] is bool ? json['BatteryCharging'] as bool : null),
       cpuHistory: parseHistory(json['cpuHistory'] ?? json['CpuHistory']),
       gpuHistory: parseHistory(json['gpuHistory'] ?? json['GpuHistory']),
       ramHistory: parseHistory(json['ramHistory'] ?? json['RamHistory']),

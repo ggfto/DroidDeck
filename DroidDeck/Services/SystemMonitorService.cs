@@ -12,6 +12,9 @@ using System.Net.NetworkInformation;
 using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
+#if WINDOWS
+using Windows.Devices.Power;
+#endif
 
 namespace DroidDeck.Services
 {
@@ -19,25 +22,29 @@ namespace DroidDeck.Services
     {
         private readonly ILogger<SystemMonitorService> _logger;
         private readonly IHubContext<DeckHub> _hubContext;
-        private readonly MediaControlService _media;
+        private readonly IMediaControl _media;
+#if WINDOWS
         private PerformanceCounter? _cpuCounter;
+#endif
 
         // Estado para throughput de rede (deltas por segundo).
         private long _lastSent;
         private long _lastRecv;
         private DateTime _lastNetTime = DateTime.UtcNow;
 
+#if WINDOWS
         // Counters de GPU (uso) por instância de engine 3D; cacheados entre ticks.
         private readonly Dictionary<string, PerformanceCounter> _gpuCounters = new();
         // A enumeração de instâncias ("GetInstanceNames") é cara e aloca uma string por
         // engine de GPU a cada chamada. Só rescaneia a cada N ticks; entre eles, só lê os
         // counters já cacheados (evita pressão de GC constante no loop de 1s).
         private int _gpuTick = 0;
+        private const int GpuRescanEveryTicks = 30;
+#endif
 
         // Espaço em disco muda devagar: lê a cada 30 s e repete o último nos outros ticks.
         private const int DiskEveryTicks = 30;
         private List<DiskStat>? _disks;
-        private const int GpuRescanEveryTicks = 30;
 
         // Históricos pro desenho das barras no app: uma amostra por tick (1 s), máx. 60 cada.
         // Só andam com cliente conectado — sem cliente o loop sai antes e não computa nada.
@@ -55,7 +62,12 @@ namespace DroidDeck.Services
         private readonly Ping _ping = new();
         private double? _pingMs;
 
-        public SystemMonitorService(ILogger<SystemMonitorService> logger, IHubContext<DeckHub> hubContext, MediaControlService media)
+        // A bateria muda devagar: amostra a cada 10 ticks (o WinRT aloca a cada leitura).
+        private const int BatteryEveryTicks = 10;
+        private float? _batteryPercent;
+        private bool? _batteryCharging;
+
+        public SystemMonitorService(ILogger<SystemMonitorService> logger, IHubContext<DeckHub> hubContext, IMediaControl media)
         {
             _logger = logger;
             _hubContext = hubContext;
@@ -64,32 +76,33 @@ namespace DroidDeck.Services
 
         protected override async Task ExecuteAsync(CancellationToken stoppingToken)
         {
-            if (!OperatingSystem.IsWindows())
-            {
-                _logger.LogWarning("SystemMonitorService is only supported on Windows.");
-                return;
-            }
-
+            // Rede, disco e ping são portáveis e rodam em qualquer sistema; o que é
+            // contador do Windows (CPU/GPU/RAM) fica guardado onde é usado.
+#if WINDOWS
             try
             {
-                try
+                if (OperatingSystem.IsWindows())
                 {
-                    _cpuCounter = new PerformanceCounter("Processor", "% Processor Time", "_Total");
-                }
-                catch
-                {
-                    // Fallback for PT-BR
-                    try { _cpuCounter = new PerformanceCounter("Processador", "% tempo de processador", "_Total"); }
-                    catch (Exception ex) { _logger.LogError(ex, "Failed to init CPU Counter"); }
-                }
+                    try
+                    {
+                        _cpuCounter = new PerformanceCounter("Processor", "% Processor Time", "_Total");
+                    }
+                    catch
+                    {
+                        // Fallback for PT-BR
+                        try { _cpuCounter = new PerformanceCounter("Processador", "% tempo de processador", "_Total"); }
+                        catch (Exception ex) { _logger.LogError(ex, "Failed to init CPU Counter"); }
+                    }
 
-                if (_cpuCounter != null) _cpuCounter.NextValue();
+                    if (_cpuCounter != null) _cpuCounter.NextValue();
+                }
             }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Fatal Error initializing Monitors");
                 return;
             }
+#endif
 
             int tick = 0;
             while (!stoppingToken.IsCancellationRequested)
@@ -104,16 +117,28 @@ namespace DroidDeck.Services
                         continue;
                     }
 
+#if WINDOWS
                     var cpu = _cpuCounter?.NextValue() ?? 0;
+#else
+                    var cpu = 0f;
+#endif
 
-                    // RAM via GlobalMemoryStatusEx: total, disponível e % de uso de uma vez.
-                    var mem = new MEMORYSTATUSEX();
+                    // RAM: GlobalMemoryStatusEx no Windows; /proc/meminfo no Linux.
                     float ramTotal = 0, ramAvailable = 0, ramLoad = 0;
-                    if (GlobalMemoryStatusEx(mem))
+                    if (OperatingSystem.IsWindows())
                     {
-                        ramTotal = mem.ullTotalPhys / (1024f * 1024f); // MB
-                        ramAvailable = mem.ullAvailPhys / (1024f * 1024f); // MB
-                        ramLoad = mem.dwMemoryLoad; // % usada (0-100)
+                        var mem = new MEMORYSTATUSEX();
+                        if (GlobalMemoryStatusEx(mem))
+                        {
+                            ramTotal = mem.ullTotalPhys / (1024f * 1024f); // MB
+                            ramAvailable = mem.ullAvailPhys / (1024f * 1024f); // MB
+                            ramLoad = mem.dwMemoryLoad; // % usada (0-100)
+                        }
+                    }
+                    else if (OperatingSystem.IsLinux())
+                    {
+                        (ramTotal, ramAvailable) = SampleLinuxMemory();
+                        ramLoad = ramTotal > 0 ? (ramTotal - ramAvailable) / ramTotal * 100f : 0;
                     }
 
                     var (netUp, netDown) = SampleNetwork();
@@ -129,6 +154,9 @@ namespace DroidDeck.Services
                     if (tick % PingEveryTicks == 0)
                         _pingMs = SamplePing();
 
+                    if (tick % BatteryEveryTicks == 0)
+                        SampleBattery();
+
                     var stats = new SystemStats
                     {
                         CpuUsage = (float)Math.Round(cpu, 1),
@@ -139,6 +167,8 @@ namespace DroidDeck.Services
                         NetDownKBps = netDown,
                         GpuUsage = gpu,
                         PingMs = _pingMs,
+                        BatteryPercent = _batteryPercent,
+                        BatteryCharging = _batteryCharging,
                         // Cópia: a lista viva continua andando nos próximos ticks, e o
                         // envio deste stats não pode ver a lista mudar no meio.
                         CpuHistory = _cpuHistory.ToList(),
@@ -174,11 +204,57 @@ namespace DroidDeck.Services
                 await Task.Delay(1000, stoppingToken);
             }
 
+#if WINDOWS
             // Libera os PerformanceCounter ao encerrar o serviço.
             try { _cpuCounter?.Dispose(); } catch { }
             foreach (var c in _gpuCounters.Values) { try { c.Dispose(); } catch { } }
             _gpuCounters.Clear();
+#endif
             try { _ping.Dispose(); } catch { }
+        }
+
+        /// <summary>Total/disponível de RAM (MB) do /proc/meminfo, no Linux.</summary>
+        private static (float totalMb, float availableMb) SampleLinuxMemory()
+        {
+            float total = 0, available = 0;
+            try
+            {
+                foreach (var line in File.ReadLines("/proc/meminfo"))
+                {
+                    // "MemTotal:        16384256 kB"
+                    var parts = line.Split(':', 2);
+                    if (parts.Length != 2) continue;
+                    if (!long.TryParse(parts[1].Trim().Split(' ')[0], out var kb)) continue;
+                    if (parts[0] == "MemTotal") total = kb / 1024f;
+                    else if (parts[0] == "MemAvailable") available = kb / 1024f;
+                }
+            }
+            catch { }
+            return (total, available);
+        }
+
+        /// <summary>Carga/carregando da bateria agregada (notebook); sem bateria vira null.</summary>
+        private void SampleBattery()
+        {
+#if WINDOWS
+            try
+            {
+                if (!OperatingSystem.IsWindows()) { _batteryPercent = null; _batteryCharging = null; return; }
+                var report = Battery.AggregateBattery.GetReport();
+                var full = report.FullChargeCapacityInMilliwattHours;
+                var left = report.RemainingCapacityInMilliwattHours;
+                if (full is > 0 && left is >= 0)
+                {
+                    _batteryPercent = (float)Math.Round(left.Value * 100.0 / full.Value);
+                    _batteryCharging = report.ChargeRateInMilliwatts > 0;
+                }
+                else { _batteryPercent = null; _batteryCharging = null; }
+            }
+            catch { _batteryPercent = null; _batteryCharging = null; }
+#else
+            _batteryPercent = null;
+            _batteryCharging = null;
+#endif
         }
 
         /// <summary>Acrescenta uma amostra ao histórico e descarta as mais antigas além do máx. 60.</summary>
@@ -273,6 +349,8 @@ namespace DroidDeck.Services
 
         private float SampleGpu()
         {
+#if WINDOWS
+            if (!OperatingSystem.IsWindows()) return 0; // contadores de GPU são do Windows por enquanto
             try
             {
                 // Rescan das instâncias só de tempos em tempos (caro). No 1º tick e a cada N.
@@ -310,6 +388,9 @@ namespace DroidDeck.Services
             {
                 return 0; // GPU Engine indisponível neste sistema
             }
+#else
+            return 0;
+#endif
         }
 
         [StructLayout(LayoutKind.Sequential)]

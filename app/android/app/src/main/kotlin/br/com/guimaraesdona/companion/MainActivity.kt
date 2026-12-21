@@ -1,9 +1,14 @@
 package br.com.guimaraesdona.companion
 
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.provider.CalendarContract
 import android.provider.Settings
+import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -28,6 +33,84 @@ class MainActivity : FlutterActivity() {
                     result.notImplemented()
                 }
             }
+        // Calendário do celular: próximos eventos das agendas sincronizadas
+        // no aparelho (o Instances já expande recorrência). Usado pelo botão
+        // "Calendário do celular"; sem permissão, pede na hora e responde depois.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "droiddeck/device_calendar")
+            .setMethodCallHandler { call, result ->
+                if (call.method == "upcomingEvents") {
+                    val days = call.argument<Int>("daysAhead") ?: 92
+                    if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_CALENDAR) ==
+                        PackageManager.PERMISSION_GRANTED
+                    ) {
+                        result.success(upcomingEvents(days))
+                    } else {
+                        // Vários botões podem pedir ao mesmo tempo: guarda todas as respostas.
+                        pendingCalendarResults.add(result to days)
+                        if (pendingCalendarResults.size == 1) {
+                            ActivityCompat.requestPermissions(
+                                this, arrayOf(Manifest.permission.READ_CALENDAR), calendarPermCode)
+                        }
+                    }
+                } else {
+                    result.notImplemented()
+                }
+            }
+    }
+
+    private val pendingCalendarResults = mutableListOf<Pair<MethodChannel.Result, Int>>()
+
+    private val calendarPermCode = 4211
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == calendarPermCode) {
+            val pending = pendingCalendarResults.toList()
+            pendingCalendarResults.clear()
+            if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+                for ((result, days) in pending) result.success(upcomingEvents(days))
+            } else {
+                for ((result, _) in pending) result.error("denied", "sem permissão de calendário", null)
+            }
+        }
+    }
+
+    private fun upcomingEvents(daysAhead: Int): List<Map<String, Any?>> {
+        val begin = System.currentTimeMillis()
+        val end = begin + daysAhead.toLong() * 24L * 3600L * 1000L
+        val uri = CalendarContract.Instances.CONTENT_URI.buildUpon()
+            .appendPath(begin.toString())
+            .appendPath(end.toString())
+            .build()
+        val projection = arrayOf(
+            CalendarContract.Instances.TITLE,
+            CalendarContract.Instances.BEGIN,
+            CalendarContract.Instances.END,
+            CalendarContract.Instances.ALL_DAY
+        )
+        val out = mutableListOf<Map<String, Any?>>()
+        try {
+            contentResolver.query(uri, projection, null, null, "${CalendarContract.Instances.BEGIN} ASC")
+                ?.use { c ->
+                    while (c.moveToNext() && out.size < 50) {
+                        val title = c.getString(0) ?: continue
+                        if (title.isBlank()) continue
+                        out.add(mapOf(
+                            "title" to title,
+                            "begin" to c.getLong(1),
+                            "end" to c.getLong(2),
+                            "allDay" to (c.getInt(3) != 0)
+                        ))
+                    }
+                }
+        } catch (e: Exception) {
+            // Sem permissão ou provedor indisponível: lista vazia (o botão mostra "nada na agenda").
+        }
+        return out
     }
 
     private fun installApk(path: String, result: MethodChannel.Result) {

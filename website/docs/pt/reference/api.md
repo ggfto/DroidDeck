@@ -131,13 +131,15 @@ privilegiadas vale para os três.
 Botões de dois estados acrescentam `toggle` (bool), `activeAction` (roda no toque que desliga),
 `activeLabel`, `activeIconName` e `activeIconBase64`. Botões de informação usam `dynamicType`
 (`cpu_monitor`, `memory_monitor`, `gpu_monitor`, `network_monitor`, `clock`, `weather`, `now_playing`,
-`command`, `url`, `notifications`, `volume_slider`, `ai_usage`, `ai_sessions`, `website_status`, `calendar`, `notes`, `checklist`) com `dynamicParameters` (`city`, `units`,
-`command`, `url`, `path`, `format`, `interval`, `app`, `target`, `provider`, `providers`, `show`…); `command`, `url`, `website_status` e `calendar` seguem a regra das
+`command`, `url`, `notifications`, `volume_slider`, `ai_usage`, `ai_sessions`, `website_status`, `calendar`, `month_calendar`, `forecast`, `time_progress`, `world_clock`, `sun_moon`, `rss_feed`, `top_processes`, `photo_frame`, `webcam`, `trackpad`, `dictation`, `phone_camera`, `notes`, `checklist`) com `dynamicParameters` (`city`, `units`,
+`command`, `url`, `path`, `format`, `interval`, `app`, `target`, `provider`, `providers`, `show`, `style` (relógio: `analog`), `format24`, `showSeconds`, `showDate`, `dateFormat` (`short`, `year`, `long`), `weekStart` (`sunday`), `showOtherMonths`, `period` (`day`, `week`, `month`, `year`), `zones`, `folder`, `seconds`…); `command`, `url`, `website_status`, `calendar`, `rss_feed`, `photo_frame`, `webcam`, `trackpad`, `dictation`, `phone_camera` e `month_calendar` com `url` seguem a regra das
 ações privilegiadas. Botões grandes acrescentam `columnSpan` e `rowSpan` (padrão 1; `row`/`column` é a
 casa do canto superior esquerdo).
 
 | Método | Caminho | Descrição |
 |---|---|---|
+| POST | `/api/webcam/frame` | Publica um quadro JPEG da câmera do celular (corpo binário). `GET /api/webcam/latest.jpg`, `/api/webcam/stream.mjpg` (MJPEG) e `/api/webcam/page` (página para fonte de navegador) servem o último quadro — leitura local ou com `?access_token=`. |
+| POST | `/api/input/move`, `/api/input/click`, `/api/input/type` | Entrada do celular: mover o mouse (`dx`, `dy`), clicar (`button`: `left`/`right`) e digitar texto (`text`) no app em foco. Usado pelo trackpad e pelo ditado por voz. |
 | GET | `/api/slider?target=…` | Controle deslizante: `{volume, mute, label, max, text}` atual. `target`: `output`, `input`, `app` (`app`), `obs` (`inputName`), `discord_user` (`userId`), `monitor`, `media`, `tuya` (`deviceId`), `homeassistant` (`entityId`), `hue` (`hueTarget`, `id`), `govee` (`ip`), `keylight` (`host`). `max` é 100, exceto Discord (200) e música (duração em segundos). `404` quando o alvo não existe no momento; `503 {error}` quando a integração não responde. |
 | PUT | `/api/slider` | `{target, app, params, volume}` (0 até `max`). Devolve o estado novo. |
 | GET | `/api/slider/options?target=tuya\|discord_user` | Lista `{value, label}` de lâmpadas Smart Life com brilho ou de pessoas na call. |

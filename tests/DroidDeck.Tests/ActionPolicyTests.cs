@@ -102,6 +102,33 @@ namespace DroidDeck.Tests
         }
 
         [Fact]
+        public void CalendarioDoMes_SoEhPrivilegiadoComEnderecoIcs()
+        {
+            DeckButton MonthCalendar(string? url) => new()
+            {
+                Id = "b1",
+                DynamicType = "month_calendar",
+                DynamicParameters = url == null ? null : new() { ["url"] = url },
+            };
+
+            // Sem endereço, o mês é desenhado no celular: pode editar de qualquer lugar.
+            Assert.False(ActionPolicy.IsPrivilegedInfo(MonthCalendar(null)));
+            Assert.False(ActionPolicy.IsPrivilegedInfo(MonthCalendar("")));
+            Assert.False(ActionPolicy.IsPrivilegedInfo(MonthCalendar("  ")));
+
+            // Com endereço, quem busca os eventos é o PC.
+            Assert.True(ActionPolicy.IsPrivilegedInfo(MonthCalendar("https://exemplo.com/a.ics")));
+
+            // E o caminho remoto usa a mesma regra ao gravar o perfil.
+            var saved = Profile(MonthCalendar(null));
+            var unchanged = Profile(MonthCalendar(null));
+            var withUrl = Profile(MonthCalendar("https://exemplo.com/a.ics"));
+            Assert.Null(ActionPolicy.FindRemoteViolation(unchanged, saved));
+            Assert.NotNull(ActionPolicy.FindRemoteViolation(withUrl, saved));
+            Assert.NotNull(ActionPolicy.FindRemoteViolation(withUrl, null));
+        }
+
+        [Fact]
         public void IsLocal_SoAceitaLoopback()
         {
             Assert.True(ActionPolicy.IsLocal(IPAddress.Loopback));

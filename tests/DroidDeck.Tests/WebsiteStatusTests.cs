@@ -91,6 +91,54 @@ namespace DroidDeck.Tests
             Assert.Equal(new DateTimeOffset(2026, 12, 15, 9, 0, 0, TimeSpan.FromHours(-3)), e.Start);
         }
 
+        [Fact]
+        public void ParseIcs_RruleSemanal_ExpandeOcorrenciasFuturas()
+        {
+            // Segunda e quarta desde 07/12 (segunda), 6 no total: 07, 09, 14, 16, 21, 23.
+            // O corte é hoje (14/12): entram as quatro últimas.
+            var ics = Calendar(string.Join("\r\n",
+                "BEGIN:VEVENT",
+                "UID:1",
+                "DTSTART:20261207T090000",
+                "RRULE:FREQ=WEEKLY;BYDAY=MO,WE;COUNT=6",
+                "SUMMARY:Toda segunda e quarta",
+                "END:VEVENT"));
+            var events = WebsiteStatusService.ParseIcs(ics, Now);
+            Assert.Equal(new[] { 14, 16, 21, 23 }, events.Select(e => e.Start.Day).ToArray());
+        }
+
+        [Fact]
+        public void ParseIcs_RruleDiariaComUntilEExdate()
+        {
+            // Todo dia de 18 a 20/12, menos o 19, que o EXDATE tira.
+            var ics = Calendar(string.Join("\r\n",
+                "BEGIN:VEVENT",
+                "UID:1",
+                "DTSTART:20261218T080000",
+                "RRULE:FREQ=DAILY;UNTIL=20261220T235959Z",
+                "EXDATE:20261219T080000",
+                "SUMMARY:Três dias",
+                "END:VEVENT"));
+            var events = WebsiteStatusService.ParseIcs(ics, Now);
+            Assert.Equal(new[] { 18, 20 }, events.Select(e => e.Start.Day).ToArray());
+        }
+
+        [Fact]
+        public void ParseIcs_RruleMensalPorDiaDoMes()
+        {
+            // Dia 15 todo mês desde novembro, 3 no total: 15/11, 15/12, 15/01.
+            var ics = Calendar(string.Join("\r\n",
+                "BEGIN:VEVENT",
+                "UID:1",
+                "DTSTART:20261115T100000",
+                "RRULE:FREQ=MONTHLY;BYMONTHDAY=15;COUNT=3",
+                "SUMMARY:Todo dia 15",
+                "END:VEVENT"));
+            var events = WebsiteStatusService.ParseIcs(ics, Now);
+            Assert.Equal(new[] { (12, 15), (1, 15) },
+                events.Select(e => (e.Start.Month, e.Start.Day)).ToArray());
+        }
+
         private sealed class FakeHandler : HttpMessageHandler
         {
             public int Calls;

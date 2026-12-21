@@ -1,27 +1,24 @@
 ﻿using System.Reflection;
-using System.Diagnostics;
 using System.IO;
+using System.Net;
 using DroidDeck.Lib;
+using DroidDeck.Lib.Tray;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.Configuration.Json;
+using Microsoft.OpenApi;
 using NLog.Extensions.Logging;
-using Microsoft.OpenApi.Models;
 
 namespace DroidDeck
 {
     public class Program
     {
-        public static frmPrincipal? FrmPrincipal { get; private set; }
-
-        /// <summary>Primeira execucao depois de instalar pelo DroidDeck-Setup.exe.</summary>
-        public static bool FirstRunAfterInstall { get; private set; }
-
         public static readonly AppUpdater Updater = new();
+
+        internal static bool FirstRunAfterInstall { get; set; }
 
         [STAThread]
         public static void Main(string[] args)
@@ -29,10 +26,11 @@ namespace DroidDeck
             // Precisa ser a primeira coisa: o instalador/atualizador do Velopack chama o
             // proprio exe com argumentos de hook e espera que ele saia logo. Fora de uma
             // copia instalada (zip, dotnet run) nao faz nada.
-            Velopack.VelopackApp.Build()
-                .OnFirstRun(_ => FirstRunAfterInstall = true)
-                .OnBeforeUninstallFastCallback(_ => frmPrincipal.RemoveAutoStartIfOurs())
-                .Run();
+            var velopack = Velopack.VelopackApp.Build()
+                .OnFirstRun(_ => FirstRunAfterInstall = true);
+            if (OperatingSystem.IsWindows())
+                velopack.OnBeforeUninstallFastCallback(_ => TrayApp.RemoveAutoStartIfOurs());
+            velopack.Run();
 
             Lib.Log.DropOversizedLegacyLog();
 
@@ -45,9 +43,6 @@ namespace DroidDeck
                 Environment.SetEnvironmentVariable("ASPNETCORE_URLS", $"http://0.0.0.0:{Lib.PairingInfo.Port}");
             }
 
-            // Modo headless: sem janela/bandeja, roda apenas o servidor web.
-            // Útil para autostart silencioso, execução sem desktop ou depuração.
-            // Ctrl+C encerra graciosamente via ConsoleLifetime do host.
             // Diagnóstico/headless de pareamento: imprime a URI e salva o QR em PNG, depois sai.
             if (args.Contains("--print-pairing"))
             {
@@ -67,64 +62,37 @@ namespace DroidDeck
             using var instance = new Mutex(true, instanceName, out var firstInstance);
             if (!firstInstance) return;
 
-            if (args.Contains("--headless") || args.Contains("--no-tray"))
+            var headless = args.Contains("--headless") || args.Contains("--no-tray");
+            using var cts = new CancellationTokenSource();
+
+            if (headless)
             {
-                RunWebAppAsync(args, CancellationToken.None).GetAwaiter().GetResult();
+                // Ctrl+C / SIGTERM encerra graciosamente via ConsoleLifetime do host.
+                CreateHostBuilder(args).Build().Run();
                 return;
             }
 
-            // Cancellation token to coordinate shutdown between WinForms and the web server
-            var cts = new CancellationTokenSource();
-
-            // Inicializa e roda o servidor web em paralelo, observando o token
-            var webTask = RunWebAppAsync(args, cts.Token);
-
-            // App de bandeja: a janela fica invisível e toda a interação é pelo ícone na bandeja.
-            Application.EnableVisualStyles();
-            Application.SetCompatibleTextRenderingDefault(false);
-
-            FrmPrincipal = new frmPrincipal();
-
-            Application.Run(FrmPrincipal);
-
-            // Tecla presa pelo deck (seta segurada, Shift travado) nao fica apertada no Windows.
-            DroidDeck.Lib.Input.HeldKeys.Shared.ReleaseAll();
-
-            // Solicita encerramento gracioso do servidor web e discovery
-            try
+            Console.CancelKeyPress += (_, e) =>
             {
-                cts.Cancel();
-            }
-            catch { }
+                e.Cancel = true;
+                try { cts.Cancel(); } catch { }
+            };
 
-            // Garante que o servidor finalize junto
-            webTask.Wait();
-        }
-
-        /// <summary>
-        /// True se a origem (header Origin de uma requisição de navegador) é o próprio PC
-        /// (loopback) ou um IP de LAN privada — de onde o configurador web legítimo roda.
-        /// Hostnames públicos (ex.: evil.com) retornam false, barrando CORS de sites externos.
-        /// </summary>
-        private static bool IsLocalOrLanOrigin(string origin)
-        {
-            if (string.IsNullOrEmpty(origin)) return false;
-            if (!Uri.TryCreate(origin, UriKind.Absolute, out var uri)) return false;
-            if (uri.IsLoopback) return true;
-            if (!System.Net.IPAddress.TryParse(uri.Host, out var ip)) return false; // hostname público → barra
-            var b = ip.GetAddressBytes();
-            if (ip.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork && b.Length == 4)
+            using var loggerFactory = LoggerFactory.Create(b =>
             {
-                return b[0] == 10                                   // 10.0.0.0/8
-                    || (b[0] == 172 && b[1] >= 16 && b[1] <= 31)    // 172.16.0.0/12
-                    || (b[0] == 192 && b[1] == 168)                 // 192.168.0.0/16
-                    || (b[0] == 169 && b[1] == 254)                 // 169.254.0.0/16 (link-local)
-                    || b[0] == 127;                                 // 127.0.0.0/8
-            }
-            if (ip.AddressFamily == System.Net.Sockets.AddressFamily.InterNetworkV6)
-                return ip.IsIPv6LinkLocal || ip.IsIPv6SiteLocal
-                    || (b.Length == 16 && (b[0] & 0xFE) == 0xFC);   // fc00::/7 (ULA)
-            return false;
+                b.AddConsole();
+                try { b.AddNLog(); } catch { }
+            });
+
+            var host = CreateHostBuilder(args).Build();
+            var webTask = host.RunAsync(cts.Token);
+
+            using var trayHost = TrayHostFactory.Create(loggerFactory, headless: false);
+            using var trayApp = new TrayApp(trayHost);
+            trayApp.Run(cts.Token);
+
+            try { cts.Cancel(); } catch { }
+            try { webTask.GetAwaiter().GetResult(); } catch (OperationCanceledException) { }
         }
 
         public static IHostBuilder CreateHostBuilder(string[] args)
@@ -171,7 +139,11 @@ namespace DroidDeck
                                 .Build();
                         });
 
+#if WINDOWS
                         services.AddSingleton<DroidDeck.Audio.IAudioDeviceEnumerator, DroidDeck.Audio.NAudioDeviceEnumerator>();
+#else
+                        services.AddSingleton<DroidDeck.Audio.IAudioDeviceEnumerator, DroidDeck.Audio.NullAudioDeviceEnumerator>();
+#endif
                         services.AddSingleton<DroidDeck.Services.MixerService>();
                         // Cliente HTTP p/ integrações externas (ex.: busca de sons no MyInstants).
                         services.AddHttpClient();
@@ -179,7 +151,7 @@ namespace DroidDeck
                         // Conditional Discovery registration (respects env/config)
                         try
                         {
-                            var cfg = new Microsoft.Extensions.Configuration.ConfigurationBuilder()
+                            var cfg = new ConfigurationBuilder()
                                         .AddJsonFile("appsettings.json", optional: true)
                                         .AddEnvironmentVariables()
                                         .Build();
@@ -221,12 +193,9 @@ namespace DroidDeck
                         });
 
                         // Servicos do DroidDeck, por area (ver ServiceRegistration.cs).
-                        if (System.OperatingSystem.IsWindows())
-                        {
-                            services.AddDeckCore()
-                                    .AddActionProviders()
-                                    .AddIntegrations();
-                        }
+                        services.AddDeckCore()
+                                .AddActionProviders()
+                                .AddIntegrations();
 
                         services.AddSignalR();
                     });
@@ -289,7 +258,7 @@ namespace DroidDeck
                             endpoints.MapGet("/api/pairing/local-key", (Microsoft.AspNetCore.Http.HttpContext ctx) =>
                             {
                                 // Loopback que vem do adb e um celular pelo USB: qualquer app dele
-                                // alcanca o 127.0.0.1:4787 enquanto o encaminhamento existe.
+                                // alcança o 127.0.0.1:4787 enquanto o encaminhamento existe.
                                 if (!DroidDeck.Services.ActionPolicy.IsLocal(ctx.Connection) ||
                                     !DroidDeck.Services.ActionPolicy.IsLoopbackHost(ctx.Request.Host))
                                     return Microsoft.AspNetCore.Http.Results.StatusCode(403);
@@ -310,6 +279,24 @@ namespace DroidDeck
                                 return Microsoft.AspNetCore.Http.Results.Ok(new { key = DroidDeck.Auth.ApiKeyProvider.GetKey() });
                             }).AllowAnonymous();
 
+                            // Tela local de pareamento por QR (substitui a antiga janela WinForms frmPairing).
+                            // Só acessível a partir do próprio PC (loopback real, não USB/LAN).
+                            endpoints.MapGet("/pair", (Microsoft.AspNetCore.Http.HttpContext ctx) =>
+                            {
+                                if (!DroidDeck.Services.ActionPolicy.IsLocal(ctx.Connection) ||
+                                    !DroidDeck.Services.ActionPolicy.IsLoopbackHost(ctx.Request.Host))
+                                    return Microsoft.AspNetCore.Http.Results.StatusCode(403);
+
+                                var appUri = Lib.PairingInfo.BuildUri();
+                                var webUrl = Lib.PairingInfo.BuildBrowserUrl();
+                                var appQr = Convert.ToBase64String(Lib.PairingInfo.BuildQrPng(appUri, 8));
+                                var webQr = Convert.ToBase64String(Lib.PairingInfo.BuildQrPng(webUrl, 8));
+                                var ip = Lib.NetworkInfo.GetLanIp();
+                                var key = DroidDeck.Auth.ApiKeyProvider.GetKey();
+                                var html = BuildPairingHtml(appQr, webQr, webUrl, $"{ip}:{Lib.PairingInfo.Port}", key);
+                                return Microsoft.AspNetCore.Http.Results.Content(html, "text/html; charset=utf-8");
+                            }).AllowAnonymous();
+
                             endpoints.MapControllers();
                             endpoints.MapHub<DroidDeck.Hubs.DeckHub>("/deckHub");
                         });
@@ -317,10 +304,86 @@ namespace DroidDeck
                 });
         }
 
-        private static async Task RunWebAppAsync(string[] args, CancellationToken token)
+        private static string BuildPairingHtml(string appQrBase64, string webQrBase64, string webUrl, string hostPort, string key)
         {
-            var host = CreateHostBuilder(args).Build();
-            await host.RunAsync(token);
+            var title = WebUtility.HtmlEncode(L.T("DroidDeck — Parear dispositivo"));
+            var appTitle = WebUtility.HtmlEncode(L.T("App Android"));
+            var appDesc = WebUtility.HtmlEncode(L.T("No app DroidDeck, vá em Configurar → Parear (QR)\ne escaneie este código para conectar com segurança.")).Replace("\n", "<br>");
+            var webTitle = WebUtility.HtmlEncode(L.T("Abrir no navegador"));
+            var webDesc = WebUtility.HtmlEncode(L.T("Aponte a câmera do iPhone, iPad ou tablet para este código:\no deck abre no navegador, sem instalar nada.")).Replace("\n", "<br>");
+            var copyLabel = WebUtility.HtmlEncode(L.T("Copiar o endereço (para abrir em outro PC)"));
+            var copiedLabel = System.Text.Json.JsonSerializer.Serialize(L.T("Endereço copiado"));
+            var webUrlJs = System.Text.Json.JsonSerializer.Serialize(webUrl);
+            var details = WebUtility.HtmlEncode(L.T("IP: {ip}    Chave: {key}", ("ip", hostPort), ("key", key)));
+            return $$"""
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{title}}</title>
+<style>
+  body { font-family: system-ui, -apple-system, sans-serif; background: #111318; color: #eef2f6; margin: 0; min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 24px; box-sizing: border-box; gap: 20px; }
+  .grid { display: flex; flex-wrap: wrap; gap: 24px; justify-content: center; max-width: 760px; }
+  .card { background: #1a1e26; border: 1px solid #2b313e; border-radius: 16px; padding: 24px; width: 310px; text-align: center; }
+  h2 { margin: 0 0 8px; font-size: 18px; }
+  p { margin: 0 0 18px; font-size: 13px; color: #9aa5b5; line-height: 1.45; }
+  img { width: 220px; height: 220px; background: #fff; padding: 10px; border-radius: 12px; }
+  button { margin-top: 14px; background: #2b3446; color: #eef2f6; border: 1px solid #3c475e; border-radius: 8px; padding: 8px 14px; cursor: pointer; font-size: 13px; }
+  button:hover { background: #364157; }
+  .details { font-family: ui-monospace, Consolas, monospace; font-size: 13px; color: #9aa5b5; background: #1a1e26; border: 1px solid #2b313e; border-radius: 10px; padding: 10px 16px; }
+</style>
+</head>
+<body>
+  <div class="grid">
+    <div class="card">
+      <h2>{{appTitle}}</h2>
+      <p>{{appDesc}}</p>
+      <img src="data:image/png;base64,{{appQrBase64}}" alt="QR App">
+    </div>
+    <div class="card">
+      <h2>{{webTitle}}</h2>
+      <p>{{webDesc}}</p>
+      <img src="data:image/png;base64,{{webQrBase64}}" alt="QR Web">
+      <div><button id="copyBtn" type="button">{{copyLabel}}</button></div>
+    </div>
+  </div>
+  <div class="details">{{details}}</div>
+  <script>
+    const btn = document.getElementById('copyBtn');
+    btn.addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText({{webUrlJs}}); btn.textContent = {{copiedLabel}}; } catch {}
+    });
+  </script>
+</body>
+</html>
+""";
+        }
+
+        /// <summary>
+        /// True se a origem (header Origin de uma requisição de navegador) é o próprio PC
+        /// (loopback) ou um IP de LAN privada — de onde o configurador web legítimo roda.
+        /// Hostnames públicos (ex.: evil.com) retornam false, barrando CORS de sites externos.
+        /// </summary>
+        private static bool IsLocalOrLanOrigin(string origin)
+        {
+            if (string.IsNullOrEmpty(origin)) return false;
+            if (!Uri.TryCreate(origin, UriKind.Absolute, out var uri)) return false;
+            if (uri.IsLoopback) return true;
+            if (!IPAddress.TryParse(uri.Host, out var ip)) return false; // hostname público → barra
+            var b = ip.GetAddressBytes();
+            if (ip.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork && b.Length == 4)
+            {
+                return b[0] == 10                                   // 10.0.0.0/8
+                    || (b[0] == 172 && b[1] >= 16 && b[1] <= 31)    // 172.16.0.0/12
+                    || (b[0] == 192 && b[1] == 168)                 // 192.168.0.0/16
+                    || (b[0] == 169 && b[1] == 254)                 // 169.254.0.0/16 (link-local)
+                    || b[0] == 127;                                 // 127.0.0.0/8
+            }
+            if (ip.AddressFamily == System.Net.Sockets.AddressFamily.InterNetworkV6)
+                return ip.IsIPv6LinkLocal || ip.IsIPv6SiteLocal
+                    || (b.Length == 16 && (b[0] & 0xFE) == 0xFC);   // fc00::/7 (ULA)
+            return false;
         }
     }
 }

@@ -93,10 +93,15 @@ namespace DroidDeck.Services
 
         /// <summary>Tipos de botao de informacao que executam algo no PC.</summary>
         private static readonly HashSet<string> PrivilegedInfoTypes =
-            new(StringComparer.OrdinalIgnoreCase) { "command", "url", "website_status", "calendar" };
+            new(StringComparer.OrdinalIgnoreCase) { "command", "url", "website_status", "calendar", "rss_feed", "photo_frame", "webcam", "trackpad", "dictation", "phone_camera" };
 
         public static bool IsPrivilegedInfo(DeckButton button) =>
-            PrivilegedInfoTypes.Contains(button.DynamicType ?? "");
+            PrivilegedInfoTypes.Contains(button.DynamicType ?? "") ||
+            // O calendário do mês é local, mas com endereço ICS quem busca é o PC.
+            (string.Equals(button.DynamicType, "month_calendar", StringComparison.OrdinalIgnoreCase)
+             && button.DynamicParameters != null
+             && button.DynamicParameters.TryGetValue("url", out var url)
+             && !string.IsNullOrWhiteSpace(url));
 
         private static bool SameInfo(DeckButton a, DeckButton b) =>
             string.Equals(a.DynamicType, b.DynamicType, StringComparison.OrdinalIgnoreCase) &&

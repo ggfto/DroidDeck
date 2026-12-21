@@ -57,6 +57,9 @@ namespace DroidDeck.Lib
 
         internal static string Wrap(string plain)
         {
+            // DPAPI é do Windows; nos outros sistemas o arquivo fica em texto puro
+            // (o formato legado que ReadAllText já aceita) até entrar keychain/keyring.
+            if (!OperatingSystem.IsWindows()) return plain;
             var blob = ProtectedData.Protect(Encoding.UTF8.GetBytes(plain), Entropy, DataProtectionScope.CurrentUser);
             return Header + "\n" + Convert.ToBase64String(blob);
         }
@@ -65,6 +68,7 @@ namespace DroidDeck.Lib
         {
             plain = string.Empty;
             if (!content.StartsWith(Header + "\n", StringComparison.Ordinal)) return false;
+            if (!OperatingSystem.IsWindows()) return false;
 
             var blob = Convert.FromBase64String(content.Substring(Header.Length + 1).Trim());
             plain = Encoding.UTF8.GetString(ProtectedData.Unprotect(blob, Entropy, DataProtectionScope.CurrentUser));

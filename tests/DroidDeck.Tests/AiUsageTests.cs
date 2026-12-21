@@ -426,6 +426,46 @@ namespace DroidDeck.Tests
         }
 
         [Fact]
+        public async Task LiteLLM_401_DizQueRecusouAChave()
+        {
+            var old = Environment.GetEnvironmentVariable("LITELLM_API_KEY");
+            var handler = new FakeHandler { Status = HttpStatusCode.Unauthorized };
+            var ai = new AiUsageService(new FakeFactory(handler));
+            try
+            {
+                Environment.SetEnvironmentVariable("LITELLM_API_KEY", "sk-invalida");
+                var ex = await Assert.ThrowsAnyAsync<InvalidOperationException>(() => ai.BudgetAsync("http://gw.local:4000"));
+                Assert.Contains("recusou a chave", ex.Message);
+                Assert.DoesNotContain("recusou esta consulta", ex.Message);
+            }
+            finally
+            {
+                Environment.SetEnvironmentVariable("LITELLM_API_KEY", old);
+            }
+        }
+
+        [Fact]
+        public async Task LiteLLM_403_DizQueRecusouAConsultaNaoAChave()
+        {
+            // Chave virtual válida (ex.: /v1/models responde 200) mas sem permissão
+            // na rota de gestão /key/info: a mensagem não pode culpar a chave.
+            var old = Environment.GetEnvironmentVariable("LITELLM_API_KEY");
+            var handler = new FakeHandler { Status = HttpStatusCode.Forbidden };
+            var ai = new AiUsageService(new FakeFactory(handler));
+            try
+            {
+                Environment.SetEnvironmentVariable("LITELLM_API_KEY", "sk-virtual");
+                var ex = await Assert.ThrowsAnyAsync<InvalidOperationException>(() => ai.BudgetAsync("http://gw.local:4000"));
+                Assert.Contains("recusou esta consulta", ex.Message);
+                Assert.DoesNotContain("recusou a chave", ex.Message);
+            }
+            finally
+            {
+                Environment.SetEnvironmentVariable("LITELLM_API_KEY", old);
+            }
+        }
+
+        [Fact]
         public void Gateway_ChaveSalvaSoNoPC()
         {
             var old = Environment.GetEnvironmentVariable("LITELLM_API_KEY");
@@ -505,7 +545,7 @@ namespace DroidDeck.Tests
                 Assert.Equal("tokens", sections[0].Mode);
                 Assert.Equal(1000, sections[0].Rows[0].Count);
                 Assert.Null(sections[0].Error);
-                Assert.Equal("plan", sections[1].Mode);
+                Assert.Equal("usage", sections[1].Mode);
                 Assert.NotNull(sections[1].Error);
                 Assert.Contains("LiteLLM", sections[1].Error!.ToString());
             }
@@ -537,15 +577,25 @@ namespace DroidDeck.Tests
                 Environment.SetEnvironmentVariable("LITELLM_API_KEY", "sk-test");
                 Environment.SetEnvironmentVariable("FREELLMAPI_API_KEY", "freellmapi-test");
 
-                // Mesmo com show=tokens, o LiteLLM fica no orçamento; o FreeLLMAPI conta o mês.
+                // Mesmo com show=tokens, o LiteLLM segue o próprio modo (padrão: uso, sem barra);
+                // o FreeLLMAPI conta o mês.
                 var sections = await ai.SectionsAsync(
                     AiUsageService.ProvidersOf("litellm,freellmapi", ""), "tokens");
                 Assert.Equal(2, sections.Count);
-                Assert.Equal("plan", sections[0].Mode);
+                Assert.Equal("usage", sections[0].Mode);
+                Assert.Equal("usage", sections[0].Rows[0].Key);
                 Assert.Equal("$12.50", sections[0].Rows[0].Text);
+                Assert.Null(sections[0].Rows[0].Percent);
                 Assert.Equal("tokens", sections[1].Mode);
                 Assert.Equal(1000, sections[1].Rows[0].Count);
                 Assert.Equal(5, sections[1].Rows[1].Count);
+
+                // Com litellm_show=budget, o gasto vai contra o teto, com barra.
+                var budget = await ai.SectionsAsync(
+                    AiUsageService.ProvidersOf("litellm", ""), "plan", "", "", "budget");
+                Assert.Equal("budget", budget[0].Mode);
+                Assert.Equal("budget", budget[0].Rows[0].Key);
+                Assert.Equal(25, budget[0].Rows[0].Percent);
             }
             finally
             {

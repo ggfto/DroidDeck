@@ -2,6 +2,7 @@ import 'package:droiddeck/core/core.dart';
 import 'package:flutter/material.dart';
 
 import 'package:droiddeck/src/services/signalr_service.dart';
+import 'package:droiddeck/src/stream_deck/widgets/info_deck_button.dart';
 
 import 'remote_options_field.dart';
 
@@ -36,7 +37,9 @@ class InfoSection extends StatelessWidget {
     'system_monitor': 'CPU e memória',
     'disk_monitor': 'Espaço em disco',
     'clock': 'Relógio',
+    'time_progress': 'Progresso do tempo',
     'weather': 'Clima',
+    'forecast': 'Previsão do tempo',
     'now_playing': 'Tocando agora',
     'command': 'Saída de um comando (PC)',
     'url': 'Valor de uma URL (PC)',
@@ -46,14 +49,42 @@ class InfoSection extends StatelessWidget {
     'ai_sessions': 'Sessões de IA',
     'website_status': 'Status do site',
     'calendar': 'Calendário',
+    'month_calendar': 'Calendário do mês',
+    'device_calendar': 'Calendário do celular',
     'notes': 'Notas',
     'checklist': 'Checklist',
+    'world_clock': 'Relógio mundial',
+    'sun_moon': 'Sol e lua',
+    'rss_feed': 'Feed de notícias',
+    'top_processes': 'Processos do PC',
+    'photo_frame': 'Porta-retrato',
+    'webcam': 'Webcam',
+    'trackpad': 'Trackpad',
+    'dictation': 'Ditado por voz',
+    'phone_camera': 'Câmera do celular',
   };
 
   /// Comando e URL rodam no PC: como os atalhos, só mudam no configurador.
-  static const privileged = {'command', 'url', 'website_status', 'calendar'};
+  /// O calendário do mês entra aqui só quando tem endereço (ver _locked).
+  static const privileged = {
+    'command',
+    'url',
+    'website_status',
+    'calendar',
+    'rss_feed',
+    'photo_frame',
+    'webcam',
+    'trackpad',
+    'dictation',
+    'phone_camera',
+  };
 
-  bool get _locked => remote && privileged.contains(savedType);
+  // O calendário do mês é local, mas com endereço ICS quem busca os eventos
+  // é o PC — aí ele trava no celular como os demais tipos privilegiados.
+  bool get _locked =>
+      remote &&
+      (privileged.contains(savedType) ||
+          (savedType == 'month_calendar' && (params['url']?.trim().isNotEmpty ?? false)));
 
   String _p(String key, [String fallback = '']) => params[key] ?? fallback;
 
@@ -89,6 +120,9 @@ class InfoSection extends StatelessWidget {
         children: [
           DropdownButtonFormField<String?>(
             initialValue: hasType ? type : null,
+            // Sem isto, o botão mede o item mais comprido da lista e estoura
+            // a largura do campo no celular (faixa de overflow em debug).
+            isExpanded: true,
             decoration: InputDecoration(
               labelText: tr('Informação'),
               border: const OutlineInputBorder(),
@@ -154,7 +188,7 @@ class InfoSection extends StatelessWidget {
       dense: true,
       title: Text(label),
       value: _p(key, def ? on : off) == on,
-      onChanged: (v) => _set(key, v ? on : off),
+      onChanged: _locked ? null : (v) => _set(key, v ? on : off),
     );
   }
 
@@ -181,6 +215,7 @@ class InfoSection extends StatelessWidget {
       case 'system_monitor':
         return [
           _switch('gpu', tr('Mostrar a GPU também'), false),
+          _switch('battery', tr('Mostrar a bateria também'), false),
           _switch('net', tr('Mostrar a rede também (download e upload)'), false),
           _note(tr('Uma barra para cada medida; a rede mostra a velocidade numa linha, sem barra. Em botão '
               'alto, a memória mostra quanto está em uso. O que não cabe no botão fica de fora: '
@@ -218,15 +253,81 @@ class InfoSection extends StatelessWidget {
               'Atualiza a cada 30 segundos.')),
         ];
       case 'clock':
+        final analog = _p('style') == 'analog';
+        final showDate = _p('showDate', 'true') != 'false';
+        final dateFormat =
+            const {'short', 'year', 'long'}.contains(_p('dateFormat')) ? _p('dateFormat') : 'short';
         return [
-          _switch('format24', tr('24 horas'), true),
+          Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: SegmentedButton<String>(
+              segments: [
+                ButtonSegment(value: 'digital', label: Text(tr('Digital'))),
+                ButtonSegment(value: 'analog', label: Text(tr('Analógico'))),
+              ],
+              selected: {analog ? 'analog' : 'digital'},
+              // Digital é o padrão: não grava nada, como o "Anel" dos medidores.
+              onSelectionChanged: (v) => _set('style', v.first == 'analog' ? 'analog' : ''),
+            ),
+          ),
+          if (!analog) _switch('format24', tr('24 horas'), true),
           _switch('showSeconds', tr('Mostrar os segundos'), false),
           _switch('showDate', tr('Mostrar a data'), true),
+          if (showDate)
+            Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(tr('Formato da data'),
+                      style: TextStyle(fontSize: 12, color: Colors.grey[500])),
+                  const SizedBox(height: 6),
+                  SegmentedButton<String>(
+                    segments: [
+                      ButtonSegment(value: 'short', label: Text(tr('Curta'))),
+                      ButtonSegment(value: 'year', label: Text(tr('Com ano'))),
+                      ButtonSegment(value: 'long', label: Text(tr('Por extenso'))),
+                    ],
+                    selected: {dateFormat},
+                    onSelectionChanged: (v) =>
+                        _set('dateFormat', v.first == 'short' ? '' : v.first),
+                  ),
+                ],
+              ),
+            ),
+          if (analog)
+            _note(tr('Relógio de ponteiros: o mostrador é de 12 horas, então "24 horas" não se aplica.')),
         ];
       case 'weather':
+      case 'forecast':
         return [
           _field('city', tr('Cidade'), hint: 'São Paulo'),
           _switch('units', tr('Em Fahrenheit'), false, on: 'f', off: 'c'),
+          if (type == 'forecast')
+            _note(tr('Sete dias: dia da semana, ícone do tempo e mínima/máxima. Em botão alto cabem os sete.')),
+        ];
+      case 'time_progress':
+        const periods = ['day', 'week', 'month', 'year'];
+        final period = periods.contains(_p('period')) ? _p('period') : 'day';
+        return [
+          Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(tr('Período'), style: TextStyle(fontSize: 12, color: Colors.grey[500])),
+                const SizedBox(height: 6),
+                SegmentedButton<String>(
+                  segments: [
+                    for (final p in periods)
+                      ButtonSegment(value: p, label: Text(tr(timePeriodLabel(p)))),
+                  ],
+                  selected: {period},
+                  onSelectionChanged: (v) => _set('period', v.first == 'day' ? '' : v.first),
+                ),
+              ],
+            ),
+          ),
         ];
       case 'command':
         return [
@@ -270,13 +371,11 @@ class InfoSection extends StatelessWidget {
         final selected = chosen.isEmpty ? ['claude'] : chosen;
         final provider = selected.first;
         final hasChoice = selected.any((p) => p == 'claude' || p == 'codex' || p == 'freellmapi');
-        // Com um provedor só, OpenCode é tokens e LiteLLM é o orçamento; com vários, o modo
-        // escolhido vale para os que têm escolha (o PC força o de cada um).
-        final show = selected.length == 1 && provider == 'opencode'
-            ? 'tokens'
-            : selected.length == 1 && provider == 'litellm'
-                ? 'plan'
-                : _p('show', 'plan');
+        // Com um provedor só, OpenCode é tokens; com vários, o modo escolhido vale para os
+        // que têm escolha (o PC força o de cada um). O LiteLLM tem a própria escolha abaixo.
+        final show = selected.length == 1 && provider == 'opencode' ? 'tokens' : _p('show', 'plan');
+        // LiteLLM: "usage" (só o gasto, padrão) ou "budget" (gasto contra o teto).
+        final liteLlmShow = params['litellm_show'] == 'budget' ? 'budget' : 'usage';
 
         void toggleProvider(String p, bool on) {
           final next = [...selected];
@@ -323,17 +422,38 @@ class InfoSection extends StatelessWidget {
               ),
             ),
           for (final p in selected.where((p) => p == 'litellm' || p == 'freellmapi')) ...[
+            if (p == 'litellm')
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(tr('Mostrar do LiteLLM'), style: TextStyle(fontSize: 12, color: Colors.grey[500])),
+                    const SizedBox(height: 6),
+                    SegmentedButton<String>(
+                      segments: [
+                        ButtonSegment(value: 'usage', label: Text(tr('Uso'))),
+                        ButtonSegment(value: 'budget', label: Text(tr('Orçamento'))),
+                      ],
+                      selected: {liteLlmShow},
+                      onSelectionChanged: (v) => _set('litellm_show', v.first),
+                    ),
+                  ],
+                ),
+              ),
             _field('${p}_url', tr('Endereço do gateway'),
                 hint: p == 'litellm' ? 'https://llm.exemplo.com' : 'http://localhost:3001',
                 help: tr('O padrão é o gateway local; troque pelo endereço do seu.')),
             _GatewayKeyField(key: ValueKey('gwkey_$p'), provider: p, remote: remote),
           ],
           _note(selected.length > 1
-              ? tr('Cada ferramenta mostra do seu jeito: o OpenCode só tokens e o LiteLLM só o orçamento.')
-              : show == 'plan'
-              ? provider == 'litellm'
-                  ? tr('Quanto do orçamento em dólar já foi gasto no período, pela chave deste PC.')
-                  : provider == 'freellmapi'
+              ? tr('Cada ferramenta mostra do seu jeito: o OpenCode só tokens e o LiteLLM o gasto em dólar, no modo escolhido abaixo.')
+              : provider == 'litellm'
+                  ? liteLlmShow == 'budget'
+                      ? tr('Quanto do orçamento em dólar já foi gasto no período, pela chave deste PC.')
+                      : tr('Quanto em dólar já foi gasto no período, pela chave deste PC.')
+                  : show == 'plan'
+                  ? provider == 'freellmapi'
                       ? tr('Tokens e requisições do mês contra o teto mensal das chaves do gateway.')
                       : provider == 'codex'
                           ? tr('Quanto já foi usado da janela de 5 horas e da semana, pelo último registro '
@@ -457,7 +577,44 @@ class InfoSection extends StatelessWidget {
         return [
           _field('url', tr('Endereço do calendário (ICS)'),
               hint: 'https://.../basic.ics',
-              help: tr('Link público de exportação .ics (Google Agenda, iCloud, Outlook).')),
+              help: tr('Um endereço por linha, se quiser juntar vários calendários: os eventos aparecem misturados, em ordem.'),
+              maxLines: 3),
+        ];
+      case 'month_calendar':
+        return [
+          _field('url', tr('Endereço do calendário (ICS)'),
+              hint: 'https://.../basic.ics',
+              help: tr('Opcional. Com um endereço, os dias com eventos ganham um pontinho na grade.'),
+              maxLines: 3),
+          Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(tr('Primeiro dia da semana'),
+                    style: TextStyle(fontSize: 12, color: Colors.grey[500])),
+                const SizedBox(height: 6),
+                SegmentedButton<String>(
+                  segments: [
+                    ButtonSegment(value: 'monday', label: Text(tr('Segunda'))),
+                    ButtonSegment(value: 'sunday', label: Text(tr('Domingo'))),
+                  ],
+                  selected: {_p('weekStart') == 'sunday' ? 'sunday' : 'monday'},
+                  onSelectionChanged:
+                      _locked ? null : (v) => _set('weekStart', v.first == 'sunday' ? 'sunday' : ''),
+                ),
+              ],
+            ),
+          ),
+          _switch('showOtherMonths', tr('Mostrar dias de outros meses'), true),
+          _note(tr('Num botão de 2×2 ou maior, o mês inteiro aparece com hoje destacado. '
+              'Num botão menor, aparece o dia de hoje grande. Dê mais casas em "Tamanho" para ver o mês.')),
+        ];
+      case 'device_calendar':
+        return [
+          _note(tr('Próximos eventos das agendas sincronizadas neste celular (app de calendário do aparelho). '
+              'No Android, o app pede permissão de leitura de calendário na primeira vez. '
+              'No navegador, este tipo não está disponível.')),
         ];
       case 'notes':
         return [
@@ -468,6 +625,94 @@ class InfoSection extends StatelessWidget {
           _field('items', tr('Itens (um por linha)'),
               maxLines: 6,
               help: tr('Comece com [x] os itens já feitos.')),
+        ];
+      case 'world_clock':
+        const knownZones = ['America/Sao_Paulo', 'America/New_York', 'America/Chicago',
+          'America/Los_Angeles', 'Europe/London', 'Europe/Lisbon', 'Europe/Paris',
+          'Asia/Tokyo', 'Australia/Sydney'];
+        final savedZones = (params['zones'] ?? '')
+            .split(',')
+            .map((e) => e.trim())
+            .where((z) => knownZones.contains(z))
+            .toList();
+        final chosen = savedZones.isEmpty ? ['America/Sao_Paulo', 'America/New_York', 'Europe/London'] : savedZones;
+        void toggleZone(String zone, bool on) {
+          final next = [...chosen];
+          if (on && !next.contains(zone)) next.add(zone);
+          if (!on) next.remove(zone);
+          if (next.isEmpty) next.add('America/Sao_Paulo');
+          final ordered = knownZones.where(next.contains).toList();
+          onChanged(type, {...params, 'zones': ordered.join(',')});
+        }
+
+        return [
+          Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(tr('Cidades'), style: TextStyle(fontSize: 12, color: Colors.grey[500])),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    for (final c in worldClockCities)
+                      FilterChip(
+                        label: Text(tr(c.label)),
+                        selected: chosen.contains(c.zone),
+                        onSelected: (v) => toggleZone(c.zone, v),
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ];
+      case 'sun_moon':
+        return [
+          _field('city', tr('Cidade'), hint: 'São Paulo'),
+        ];
+      case 'rss_feed':
+        return [
+          _field('url', tr('Endereço do feed'),
+              hint: 'https://exemplo.com/feed.xml',
+              help: tr('Feed RSS ou Atom. O PC busca as manchetes.')),
+          _field('interval', tr('Atualizar a cada (segundos)'), hint: '900', number: true),
+        ];
+      case 'top_processes':
+        return [
+          _note(tr('Os processos que mais usam memória neste PC, atualizados a cada 15 segundos.')),
+        ];
+      case 'photo_frame':
+        return [
+          _field('folder', tr('Pasta das fotos'),
+              hint: r'C:\Fotos',
+              help: tr('Pasta no PC com as fotos (jpg, png, webp).')),
+          _field('seconds', tr('Trocar a cada (segundos)'), hint: '30', number: true),
+        ];
+      case 'webcam':
+        return [
+          _field('obsSource', tr('Fonte do OBS'),
+              hint: 'Webcam',
+              help: tr('Se preenchido, o quadro vem desta fonte ou cena do OBS (precisa do OBS aberto e conectado).')),
+          _field('url', tr('Endereço da câmera'),
+              hint: 'http://192.168.0.10/foto.jpg',
+              help: tr('Foto HTTP (instantâneo) ou endereço RTSP (precisa do ffmpeg no PC).'),
+              maxLines: 2),
+          _field('seconds', tr('Atualizar a cada (segundos)'), hint: '5', number: true),
+        ];
+      case 'trackpad':
+        return [
+          _note(tr('Arraste o dedo para mover o mouse do PC. Os botões embaixo são clique esquerdo e direito.')),
+        ];
+      case 'dictation':
+        return [
+          _note(tr('Toque no microfone, fale e pare: o texto é digitado no app em foco no PC.')),
+        ];
+      case 'phone_camera':
+        return [
+          _note(tr('Toque no ícone para ligar/desligar a transmissão. No OBS, adicione uma fonte de navegador com http://localhost:4787/api/webcam/page.')),
         ];
       case 'now_playing':
         return [

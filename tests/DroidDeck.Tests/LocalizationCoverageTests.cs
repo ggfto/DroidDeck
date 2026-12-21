@@ -44,8 +44,14 @@ namespace DroidDeck.Tests
                 {
                     var rel = Path.GetRelativePath(root, file).Replace('\\', '/');
                     if (rel.StartsWith("obj/") || rel.StartsWith("bin/")) continue;
-                    var tree = CSharpSyntaxTree.ParseText(File.ReadAllText(file));
-                    var nodes = tree.GetRoot().DescendantNodes().ToList();
+                    // Faz parse com WINDOWS e sem WINDOWS para cobrir ambos os ramos #if WINDOWS.
+                    var fileText = File.ReadAllText(file);
+                    var trees = new[]
+                    {
+                        CSharpSyntaxTree.ParseText(fileText, new CSharpParseOptions(preprocessorSymbols: new[] { "WINDOWS" })),
+                        CSharpSyntaxTree.ParseText(fileText),
+                    };
+                    var nodes = trees.SelectMany(t => t.GetRoot().DescendantNodes()).ToList();
                     foreach (var lit in nodes.OfType<LiteralExpressionSyntax>().Where(l => l.IsKind(SyntaxKind.StringLiteralExpression)))
                         source.Literals.Add(lit.Token.ValueText);
                     // "a" + "b": o texto que vale e o junto.

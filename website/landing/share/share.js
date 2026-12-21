@@ -40,6 +40,7 @@
     clock: "schedule", weather: "partly_cloudy_day", now_playing: "music_note", cpu_monitor: "memory",
     gpu_monitor: "developer_board", memory_monitor: "memory_alt", network_monitor: "swap_vert",
     volume_slider: "tune", notifications: "notifications", command: "terminal", url: "link",
+    month_calendar: "calendar_month", calendar: "event",
   };
   const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 

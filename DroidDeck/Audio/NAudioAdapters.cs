@@ -1,3 +1,4 @@
+#if WINDOWS
 using DroidDeck.Audio;
 using NAudio.CoreAudioApi;
 using System.Collections.Generic;
@@ -44,7 +45,7 @@ namespace DroidDeck.Audio
 
         public string DeviceFriendlyName => _device.DeviceFriendlyName;
 
-        public DataFlow DataFlow => _device.DataFlow;
+        public AudioDataFlow DataFlow => (AudioDataFlow)_device.DataFlow;
 
         public float MasterVolumeLevelScalar => _device.AudioEndpointVolume.MasterVolumeLevelScalar;
 
@@ -69,13 +70,15 @@ namespace DroidDeck.Audio
 
     public class NAudioDeviceEnumerator : IAudioDeviceEnumerator
     {
-        public IEnumerable<IAudioDevice> EnumerateAudioEndPoints(DataFlow dataFlow, DeviceState deviceState)
+        public IEnumerable<IAudioDevice> EnumerateAudioEndPoints(AudioDataFlow dataFlow, AudioDeviceState deviceState)
         {
             // O enumerador em si é IDisposable e não é mais preciso após materializar a
             // lista (os MMDevice ficam nos adapters). Descartá-lo evita acumular objetos COM.
             // Os devices retornados são do chamador — ele é quem os descarta.
             using var enumerator = new MMDeviceEnumerator();
-            return enumerator.EnumerateAudioEndPoints(dataFlow, deviceState).Select(d => new NAudioDeviceAdapter(d)).ToList();
+            return enumerator.EnumerateAudioEndPoints((DataFlow)dataFlow, (DeviceState)deviceState)
+                .Select(d => new NAudioDeviceAdapter(d))
+                .ToList();
         }
 
         public IAudioDevice? GetDevice(string id)
@@ -94,3 +97,4 @@ namespace DroidDeck.Audio
         }
     }
 }
+#endif

@@ -11,12 +11,12 @@ namespace DroidDeck.Controllers
     [ApiController]
     public class MediaController : ControllerBase
     {
-        private readonly MediaControlService _mediaService;
+        private readonly IMediaControl _mediaService;
         private readonly ILogger<MediaController> _logger;
         private readonly IHubContext<DeckHub> _hubContext;
 
         public MediaController(
-            MediaControlService mediaService,
+            IMediaControl mediaService,
             ILogger<MediaController> logger,
             IHubContext<DeckHub> hubContext)
         {

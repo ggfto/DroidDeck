@@ -11,10 +11,13 @@ using DroidDeck.Actions;
 using DroidDeck.Integrations;
 using DroidDeck.Services.Tuya;
 using DroidDeck.Lib;
+using DroidDeck.Audio;
 using DroidDeck.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.DependencyInjection;
+#if WINDOWS
 using NAudio.CoreAudioApi;
+#endif
 
 namespace DroidDeck.Controllers
 {
@@ -152,7 +155,7 @@ namespace DroidDeck.Controllers
                     return await KeyLight(P(p, "host"), value);
             }
 
-            var flow = target == "input" ? DataFlow.Capture : DataFlow.Render;
+            var flow = target == "input" ? AudioDataFlow.Capture : AudioDataFlow.Render;
             var id = _mixer.GetDefaultDeviceId(flow);
             if (id == null) return null;
             var state = _mixer.SetDeviceAudio(id, volume: value.HasValue ? Math.Min(value.Value, 100) : null);
@@ -164,6 +167,7 @@ namespace DroidDeck.Controllers
         /// <summary>Volume das sessoes de audio de um app no dispositivo de saida padrao.</summary>
         private static SliderState? AppVolume(string app, int? volume)
         {
+#if WINDOWS
             if (app.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) app = app[..^4];
             if (app.Length == 0) return null;
 
@@ -193,6 +197,9 @@ namespace DroidDeck.Controllers
                 mute |= session.SimpleAudioVolume.Mute;
             }
             return current == null ? null : new SliderState(current.Value, mute, app);
+#else
+            return null;
+#endif
         }
 
         private static SliderState? Monitor(int? value)
@@ -205,7 +212,7 @@ namespace DroidDeck.Controllers
 
         private async Task<SliderState?> Media(int? value)
         {
-            var media = _services.GetRequiredService<MediaControlService>();
+            var media = _services.GetRequiredService<IMediaControl>();
             var now = await media.GetNowPlayingAsync(false);
             if (now == null || now.Duration <= 0) return null;
             var position = now.Position;

@@ -8,11 +8,11 @@ namespace DroidDeck.Actions.Providers
 {
     public class MediaProvider : IActionProvider
     {
-        private readonly MediaControlService _media;
+        private readonly IMediaControl _media;
         private readonly IHubContext<DeckHub> _hub;
         private readonly ILogger<MediaProvider> _logger;
 
-        public MediaProvider(MediaControlService media, IHubContext<DeckHub> hub, ILogger<MediaProvider> logger)
+        public MediaProvider(IMediaControl media, IHubContext<DeckHub> hub, ILogger<MediaProvider> logger)
         {
             _media = media;
             _hub = hub;

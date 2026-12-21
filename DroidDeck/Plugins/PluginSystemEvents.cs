@@ -1,4 +1,6 @@
+#if WINDOWS
 using Microsoft.Win32;
+#endif
 
 namespace DroidDeck.Plugins
 {
@@ -21,7 +23,10 @@ namespace DroidDeck.Plugins
             {
                 lock (_lock)
                 {
-                    if (_resumed == null) SystemEvents.PowerModeChanged += OnPowerModeChanged;
+#if WINDOWS
+                    if (_resumed == null && OperatingSystem.IsWindows())
+                        SystemEvents.PowerModeChanged += OnPowerModeChanged;
+#endif
                     _resumed += value;
                 }
             }
@@ -31,15 +36,20 @@ namespace DroidDeck.Plugins
                 {
                     if (_resumed == null) return;
                     _resumed -= value;
-                    if (_resumed == null) SystemEvents.PowerModeChanged -= OnPowerModeChanged;
+#if WINDOWS
+                    if (_resumed == null && OperatingSystem.IsWindows())
+                        SystemEvents.PowerModeChanged -= OnPowerModeChanged;
+#endif
                 }
             }
         }
 
+#if WINDOWS
         private void OnPowerModeChanged(object sender, PowerModeChangedEventArgs e)
         {
-            if (e.Mode == PowerModes.Resume) _resumed?.Invoke();
+            if (OperatingSystem.IsWindows() && e.Mode == PowerModes.Resume) _resumed?.Invoke();
         }
+#endif
     }
 
     /// <summary>

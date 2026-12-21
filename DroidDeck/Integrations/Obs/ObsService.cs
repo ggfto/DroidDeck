@@ -318,6 +318,19 @@ namespace DroidDeck.Services
             return path;
         }
 
+        /// <summary>
+        /// Quadro atual de uma fonte/cena, em memória (base64 JPEG, sem gravar arquivo) —
+        /// para o botão webcam mostrar o OBS (câmera, captura de tela/jogo, mídia...).
+        /// </summary>
+        public async Task<string> SourceScreenshotBase64Async(string source, int width = 480)
+        {
+            EnsureConnected();
+            var r = await RequestAsync("GetSourceScreenshot", new { sourceName = source, imageFormat = "jpg", imageWidth = width });
+            var data = r.GetProperty("imageData").GetString() ?? "";
+            var comma = data.IndexOf(',');
+            return comma >= 0 ? data[(comma + 1)..] : data;
+        }
+
         // ---- Listas para o editor ----
 
         /// <summary>Fontes de uma cena (nomes), na ordem do OBS.</summary>

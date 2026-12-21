@@ -1,4 +1,3 @@
-using NAudio.CoreAudioApi;
 using System;
 using System.Collections.Generic;
 
@@ -20,7 +19,7 @@ namespace DroidDeck.Audio
         string Id { get; }
         string FriendlyName { get; }
         string DeviceFriendlyName { get; }
-        DataFlow DataFlow { get; }
+        AudioDataFlow DataFlow { get; }
         float MasterVolumeLevelScalar { get; }
         bool Mute { get; }
         IEnumerable<IAudioSession> Sessions { get; }

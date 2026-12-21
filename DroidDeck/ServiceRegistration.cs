@@ -18,7 +18,11 @@ namespace DroidDeck
         {
             services.AddSingleton<IAudioControlService, AudioControlService>();
             services.AddSingleton<IAppActivator, AppActivator>();
-            services.AddSingleton<MediaControlService>();
+#if WINDOWS
+            services.AddSingleton<IMediaControl, MediaControlService>();
+#else
+            services.AddSingleton<IMediaControl, DroidDeck.Lib.Media.NullMediaControl>();
+#endif
             services.AddSingleton<StreamDeckConfigService>();
             services.AddSingleton<ActionExecutorService>();
             services.AddHostedService<SystemMonitorService>();
@@ -33,6 +37,7 @@ namespace DroidDeck
             services.AddSingleton<AiUsageService>();
             services.AddSingleton<AiSessionsService>();
             services.AddSingleton<WebsiteStatusService>();
+            services.AddSingleton<WebcamStreamService>();
             services.AddSingleton<AiPermissionBroker>(sp => new AiPermissionBroker(sp.GetRequiredService<IHubContext<DroidDeck.Hubs.DeckHub>>()));
             services.AddHostedSingleton<InfoService>();
             services.AddHostedSingleton<ForegroundWatcher>();
@@ -60,7 +65,10 @@ namespace DroidDeck
             services.AddSingleton<IActionProvider, ObsProvider>();
             services.AddSingleton<IActionProvider, SoundboardProvider>();
             services.AddSingleton<IActionProvider, TuyaProvider>();
-            services.AddSingleton<IActionProvider, WindowsProvider>();
+            // Ações próprias do Windows (dispositivo de áudio padrão, travar, suspender):
+            // fora do Windows nem entram no seletor (ver Lib/PlatformInfo).
+            if (Lib.PlatformInfo.IsWindows)
+                services.AddSingleton<IActionProvider, WindowsProvider>();
             services.AddSingleton<IActionProvider, ProcessProvider>();
             services.AddSingleton<IActionProvider, HttpProvider>();
             services.AddSingleton<IActionProvider, NetworkProvider>();
@@ -73,7 +81,8 @@ namespace DroidDeck
             services.AddSingleton<IActionProvider, YouTubeProvider>();
             services.AddSingleton<IActionProvider, StreamerBotProvider>();
             services.AddSingleton<IActionProvider, VTubeStudioProvider>();
-            services.AddSingleton<IActionProvider, VoicemeeterProvider>();
+            if (Lib.PlatformInfo.IsWindows)
+                services.AddSingleton<IActionProvider, VoicemeeterProvider>();
             services.AddSingleton<IActionProvider, HueProvider>();
             services.AddSingleton<IActionProvider, KeyLightProvider>();
             services.AddSingleton<IActionProvider, GoveeProvider>();
@@ -117,9 +126,13 @@ namespace DroidDeck
             services.AddAccountIntegration<CompanionIntegration>();
             services.AddAccountIntegration<MairlistIntegration>();
             services.AddAccountIntegration<RadioDjIntegration>();
-            // ...e sem tela nenhuma (o IP vai em cada botao, o Voicemeeter e o do PC).
-            services.AddSingleton<IVoicemeeterApi, VoicemeeterRemote>();
-            services.AddSingleton<MicHoldService>();
+            // ...e sem tela nenhuma (o IP vai em cada botao). O Voicemeeter é
+            // um app só do Windows (DLL própria), então o registro é dele também.
+            if (Lib.PlatformInfo.IsWindows)
+            {
+                services.AddSingleton<IVoicemeeterApi, VoicemeeterRemote>();
+                services.AddSingleton<MicHoldService>();
+            }
             services.AddHostedSingleton<TallyService>();
             services.AddSingleton<GoveeLan>();
             return services;

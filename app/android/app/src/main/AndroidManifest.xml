@@ -5,6 +5,10 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE"/>
     <uses-permission android:name="android.permission.CAMERA"/>
+    <!-- Ditado por voz: reconhecimento de fala do aparelho (botão de ditar). -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+    <!-- Calendário do celular: próximos eventos das agendas sincronizadas neste aparelho. -->
+    <uses-permission android:name="android.permission.READ_CALENDAR"/>
     <application
         android:label="DroidDeck"
         android:name="${applicationName}"
@@ -62,6 +66,10 @@
         <intent>
             <action android:name="android.intent.action.VIEW"/>
             <data android:scheme="https"/>
+        </intent>
+        <!-- speech_to_text: achar o serviço de reconhecimento de fala (Android 11+). -->
+        <intent>
+            <action android:name="android.intent.action.RECOGNIZE_SPEECH"/>
         </intent>
     </queries>
 </manifest>

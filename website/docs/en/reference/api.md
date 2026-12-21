@@ -131,12 +131,14 @@ rule applies to all three.
 Two-state buttons add `toggle` (bool), `activeAction` (run on the tap that turns it off),
 `activeLabel`, `activeIconName` and `activeIconBase64`. Info buttons use `dynamicType` (`cpu_monitor`,
 `memory_monitor`, `gpu_monitor`, `network_monitor`, `clock`, `weather`, `now_playing`, `command`,
-`url`, `notifications`, `volume_slider`, `ai_usage`, `ai_sessions`, `website_status`, `calendar`, `notes`, `checklist`) with `dynamicParameters` (`city`, `units`, `command`, `url`,
-`path`, `format`, `interval`, `app`, `target`, `provider`, `providers`, `show`…); `command`, `url`, `website_status` and `calendar` follow the privileged-action rule.
+`url`, `notifications`, `volume_slider`, `ai_usage`, `ai_sessions`, `website_status`, `calendar`, `month_calendar`, `forecast`, `time_progress`, `world_clock`, `sun_moon`, `rss_feed`, `top_processes`, `photo_frame`, `webcam`, `trackpad`, `dictation`, `phone_camera`, `notes`, `checklist`) with `dynamicParameters` (`city`, `units`, `command`, `url`,
+`path`, `format`, `interval`, `app`, `target`, `provider`, `providers`, `show`, `style` (clock: `analog`), `format24`, `showSeconds`, `showDate`, `dateFormat` (`short`, `year`, `long`), `weekStart` (`sunday`), `showOtherMonths`, `period` (`day`, `week`, `month`, `year`), `zones`, `folder`, `seconds`…); `command`, `url`, `website_status`, `calendar`, `rss_feed`, `photo_frame`, `webcam`, `trackpad`, `dictation`, `phone_camera` and `month_calendar` with a `url` follow the privileged-action rule.
 Large buttons add `columnSpan` and `rowSpan` (default 1; `row`/`column` is the top-left cell).
 
 | Method | Path | Description |
 |---|---|---|
+| POST | `/api/webcam/frame` | Publishes one JPEG frame from the phone camera (binary body). `GET /api/webcam/latest.jpg`, `/api/webcam/stream.mjpg` (MJPEG) and `/api/webcam/page` (page for a browser source) serve the latest frame — local read or `?access_token=`. |
+| POST | `/api/input/move`, `/api/input/click`, `/api/input/type` | Phone input: move the mouse (`dx`, `dy`), click (`button`: `left`/`right`) and type text (`text`) into the focused app. Used by the trackpad and voice dictation. |
 | GET | `/api/slider?target=…` | Slider: current `{volume, mute, label, max, text}`. `target`: `output`, `input`, `app` (`app`), `obs` (`inputName`), `discord_user` (`userId`), `monitor`, `media`, `tuya` (`deviceId`), `homeassistant` (`entityId`), `hue` (`hueTarget`, `id`), `govee` (`ip`), `keylight` (`host`). `max` is 100, except Discord (200) and music (duration in seconds). `404` when the target doesn't exist right now; `503 {error}` when the integration doesn't respond. |
 | PUT | `/api/slider` | `{target, app, params, volume}` (0 to `max`). Returns the new state. |
 | GET | `/api/slider/options?target=tuya\|discord_user` | `{value, label}` list of Smart Life bulbs with brightness or of people in the call. |

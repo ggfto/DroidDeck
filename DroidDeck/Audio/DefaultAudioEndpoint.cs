@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
+#if WINDOWS
 using NAudio.CoreAudioApi;
+#endif
 
 namespace DroidDeck.Audio
 {
@@ -17,6 +19,7 @@ namespace DroidDeck.Audio
     {
         public static void Set(string deviceId)
         {
+#if WINDOWS
             var policy = (IPolicyConfig)new PolicyConfigClient();
             try
             {
@@ -27,11 +30,15 @@ namespace DroidDeck.Audio
             {
                 Marshal.ReleaseComObject(policy);
             }
+#else
+            throw new PlatformNotSupportedException("Troca de dispositivo padrão só está disponível no Windows.");
+#endif
         }
 
         /// <summary>Id do padrao atual de saida (render) ou entrada (capture).</summary>
         public static string? GetDefault(bool input)
         {
+#if WINDOWS
             try
             {
                 using var en = new MMDeviceEnumerator();
@@ -42,12 +49,16 @@ namespace DroidDeck.Audio
             {
                 return null;
             }
+#else
+            return null;
+#endif
         }
 
         /// <summary>Dispositivos ativos: (id, nome).</summary>
         public static List<(string Id, string Name)> List(bool input)
         {
             var result = new List<(string, string)>();
+#if WINDOWS
             using var en = new MMDeviceEnumerator();
             var devices = en.EnumerateAudioEndPoints(input ? DataFlow.Capture : DataFlow.Render, DeviceState.Active);
             foreach (var d in devices)
@@ -55,6 +66,7 @@ namespace DroidDeck.Audio
                 // Proxy COM: liberar sempre (ver MixerMaster).
                 using (d) result.Add((d.ID, d.FriendlyName));
             }
+#endif
             return result;
         }
 

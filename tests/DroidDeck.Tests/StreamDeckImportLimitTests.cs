@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using System.Drawing;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
@@ -113,11 +112,15 @@ namespace DroidDeck.Tests
         /// <summary>Um GIF valido de 8 x 8 completado com zeros ate o tamanho pedido.</summary>
         private static byte[] Gif(int length)
         {
-            using var bitmap = new Bitmap(8, 8);
-            using var ms = new MemoryStream();
-            bitmap.Save(ms, System.Drawing.Imaging.ImageFormat.Gif);
-            var data = new byte[System.Math.Max(length, (int)ms.Length)];
-            ms.ToArray().CopyTo(data, 0);
+            // GIF89a 8x8 válido mínimo (1 cor, sem dependência de GDI+).
+            byte[] minimal =
+            {
+                0x47, 0x49, 0x46, 0x38, 0x39, 0x61, 0x08, 0x00, 0x08, 0x00, 0x80, 0x00, 0x00,
+                0x00, 0x00, 0x00, 0xFF, 0xFF, 0xFF, 0x2C, 0x00, 0x00, 0x00, 0x00, 0x08, 0x00,
+                0x08, 0x00, 0x00, 0x02, 0x05, 0x84, 0x8F, 0xA9, 0xCB, 0xED, 0x00, 0x3B,
+            };
+            var data = new byte[System.Math.Max(length, minimal.Length)];
+            minimal.CopyTo(data, 0);
             return data;
         }
     }

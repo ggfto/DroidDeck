@@ -1,12 +1,12 @@
 # AGENTS.md — Backend (`DroidDeck/`)
 
-Backend C# (.NET 8): app de bandeja WinForms + ASP.NET Core + SignalR. Vale tudo do
+Backend C# (.NET 10): bandeja nativa multi-SO (`Lib/Tray/`, sem WinForms) + ASP.NET Core + SignalR. Vale tudo do
 [`AGENTS.md` da raiz](../AGENTS.md); aqui só o que é do backend.
 
 ## Estrutura
 
-- `Program.cs` — sobe o ASP.NET Core em `0.0.0.0:4787` e a bandeja (`frmPrincipal.cs`), salvo com
-  `--headless`/`--no-tray`. `--print-pairing` imprime a URI/QR de pareamento e sai.
+- `Program.cs` — sobe o ASP.NET Core em `0.0.0.0:4787` e a bandeja nativa (`Lib/Tray/`), salvo com
+  `--headless`/`--no-tray`. `--print-pairing` imprime a URI/QR de pareamento e sai; `/pair` abre o QR no navegador local.
 - `ServiceRegistration.cs` — registro de DI por área: `AddDeckCore`, `AddActionProviders`,
   `AddIntegrations`. O `Program.cs` só chama estes métodos; serviço novo registra aqui. A **ordem**
   dos `IActionProvider` é a ordem no seletor de tipo do editor.

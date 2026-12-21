@@ -17,7 +17,7 @@ namespace DroidDeck.Tests
         {
                 var mockEnum = new Mock<DroidDeck.Audio.IAudioDeviceEnumerator>();
                 var mockLoggerSvc = new Mock<ILogger<MixerService>>();
-                mockEnum.Setup(e => e.EnumerateAudioEndPoints(It.IsAny<NAudio.CoreAudioApi.DataFlow>(), It.IsAny<NAudio.CoreAudioApi.DeviceState>()))
+                mockEnum.Setup(e => e.EnumerateAudioEndPoints(It.IsAny<DroidDeck.Audio.AudioDataFlow>(), It.IsAny<DroidDeck.Audio.AudioDeviceState>()))
                     .Returns(new List<DroidDeck.Audio.IAudioDevice>());
 
                 var service = new MixerService(mockLoggerSvc.Object, mockEnum.Object);

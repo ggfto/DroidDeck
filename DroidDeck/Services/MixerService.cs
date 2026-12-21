@@ -1,5 +1,8 @@
+using DroidDeck.Audio;
 using DroidDeck.Mixer;
+#if WINDOWS
 using NAudio.CoreAudioApi;
+#endif
 using Microsoft.Extensions.Logging;
 
 namespace DroidDeck.Services
@@ -18,7 +21,7 @@ namespace DroidDeck.Services
         public List<MixerEntity> FindAllOutputs()
         {
             _logger.LogDebug("Finding all output mixers");
-            return MixerMaster.GetAllMixers(_enumerator, DataFlow.Render, DeviceState.Active)
+            return MixerMaster.GetAllMixers(_enumerator, AudioDataFlow.Render, AudioDeviceState.Active)
                 .Select(m => new MixerEntity(m))
                 .ToList();
         }
@@ -26,7 +29,7 @@ namespace DroidDeck.Services
         public List<MixerEntity> FindAllInputs()
         {
             _logger.LogDebug("Finding all input mixers");
-            return MixerMaster.GetAllMixers(_enumerator, DataFlow.Capture, DeviceState.Active)
+            return MixerMaster.GetAllMixers(_enumerator, AudioDataFlow.Capture, AudioDeviceState.Active)
                 .Select(m => new MixerEntity(m))
                 .ToList();
         }
@@ -37,12 +40,13 @@ namespace DroidDeck.Services
         /// quando o usuario troca de fone/monitor, e um botao apontando pro id antigo passa a
         /// nao fazer nada.
         /// </summary>
-        public string? GetDefaultDeviceId(DataFlow flow = DataFlow.Render)
+        public string? GetDefaultDeviceId(AudioDataFlow flow = AudioDataFlow.Render)
         {
+#if WINDOWS
             try
             {
                 using var en = new MMDeviceEnumerator();
-                using var device = en.GetDefaultAudioEndpoint(flow, Role.Multimedia);
+                using var device = en.GetDefaultAudioEndpoint((DataFlow)flow, Role.Multimedia);
                 return device?.ID;
             }
             catch (Exception ex)
@@ -50,6 +54,9 @@ namespace DroidDeck.Services
                 _logger.LogWarning(ex, "Mixer: sem dispositivo padrao para {Flow}", flow);
                 return null;
             }
+#else
+            return null;
+#endif
         }
 
         /// <summary>
@@ -67,6 +74,7 @@ namespace DroidDeck.Services
         public DeviceAudioState? SetDeviceAudio(
             string deviceId, int? volume = null, int? delta = null, bool? mute = null, bool toggleMute = false)
         {
+#if WINDOWS
             using var en = new MMDeviceEnumerator();
 
             MMDevice? device;
@@ -118,13 +126,16 @@ namespace DroidDeck.Services
                     Mute = endpoint.Mute
                 };
             }
+#else
+            return null;
+#endif
         }
 
         public MixerEntity? FindOne(string id)
         {
             _logger.LogDebug("Finding mixer by id {id}", id);
-            var master = MixerMaster.GetAllMixers(_enumerator, DataFlow.Render, DeviceState.Active).FirstOrDefault(d => d.Id == id)
-                      ?? MixerMaster.GetAllMixers(_enumerator, DataFlow.Capture, DeviceState.Active).FirstOrDefault(d => d.Id == id);
+            var master = MixerMaster.GetAllMixers(_enumerator, AudioDataFlow.Render, AudioDeviceState.Active).FirstOrDefault(d => d.Id == id)
+                      ?? MixerMaster.GetAllMixers(_enumerator, AudioDataFlow.Capture, AudioDeviceState.Active).FirstOrDefault(d => d.Id == id);
 
             return master != null ? new MixerEntity(master) : null;
         }

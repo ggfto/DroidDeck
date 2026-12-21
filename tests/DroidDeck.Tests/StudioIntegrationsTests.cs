@@ -1105,10 +1105,11 @@ namespace DroidDeck.Tests
             // 2x2 vermelho.
             var rgb = Enumerable.Range(0, 4).SelectMany(_ => new byte[] { 255, 0, 0 }).ToArray();
             var png = Convert.FromBase64String(CompanionIntegration.RgbToPng(rgb)!);
-            using var image = new System.Drawing.Bitmap(new MemoryStream(png));
+            using var image = SkiaSharp.SKBitmap.Decode(png);
+            Assert.NotNull(image);
             Assert.Equal(2, image.Width);
             var pixel = image.GetPixel(1, 1);
-            Assert.Equal((255, 0, 0), (pixel.R, pixel.G, pixel.B));
+            Assert.Equal((255, 0, 0), ((int)pixel.Red, (int)pixel.Green, (int)pixel.Blue));
         }
 
         [Fact]
