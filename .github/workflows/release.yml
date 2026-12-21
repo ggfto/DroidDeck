@@ -67,7 +67,9 @@ jobs:
           dotnet-version: '10.0.x'
 
       - name: Testes (uma release nunca sai com teste quebrado)
-        run: dotnet test DroidDeck.sln -c Release --filter "Category!=RequiresDesktop"
+        run: |
+          dotnet test DroidDeck.sln -c Release -f net10.0-windows10.0.26100.0 --filter "Category!=RequiresDesktop"
+          dotnet test DroidDeck.sln -c Release -f net10.0 --filter "Category!=RequiresDesktop"
 
       - name: Publish self-contained (win-x64)
         run: dotnet publish DroidDeck/DroidDeck.csproj -c Release -f net10.0-windows10.0.26100.0 -r win-x64 --self-contained true -p:PublishSingleFile=false -p:Version=${{ env.VERSION }} -o publish

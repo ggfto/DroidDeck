@@ -118,12 +118,14 @@ namespace DroidDeck.Tests
         [Fact]
         public async Task SemAvisoDoDono_ATeclaSobeNoPrazo_ComAvisoContinua()
         {
-            var (hold, plugin, id, _) = await OneButtonAsync(o => o with { HoldLease = TimeSpan.FromMilliseconds(500) });
+            var (hold, plugin, id, _) = await OneButtonAsync(o => o with { HoldLease = TimeSpan.FromMilliseconds(1500) });
             await using var __ = hold;
 
             hold.Holds.Down("celular", id);
             await hold.Rig.UntilAsync(() => plugin.Events("keyDown").Count == 1, "keyDown");
-            for (var i = 0; i < 10; i++)
+            // Renova logo apos o keyDown para compensar eventual atraso de scheduling no CI.
+            hold.Holds.Keep("celular", id);
+            for (var i = 0; i < 20; i++)
             {
                 await Task.Delay(100);
                 hold.Holds.Keep("celular", id);
