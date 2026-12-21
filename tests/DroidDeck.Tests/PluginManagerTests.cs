@@ -308,6 +308,9 @@ namespace DroidDeck.Tests
             await rig.UntilAsync(() => rig.Launcher.Current.Events("willAppear").LastOrDefault()?.EndsWith(context) == true, "appear");
             Assert.Equal(5, (int)rig.Launcher.Current.Last("willAppear", context)["payload"]!["settings"]!["count"]!);
 
+            // Encerra o reconciler em segundo plano antes de simular o vencimento manual no store,
+            // senao uma reconciliacao pendente do perfil restaurado limpa OrphanedAt entre as duas chamadas.
+            await rig.Manager.StopAsync(System.Threading.CancellationToken.None);
             var store = rig.Manager.Store(PluginZip.Id);
             store.Retain(new HashSet<string>(), DateTime.UtcNow, TimeSpan.FromDays(30));
             store.Retain(new HashSet<string>(), DateTime.UtcNow.AddDays(31), TimeSpan.FromDays(30));

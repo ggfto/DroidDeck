@@ -429,8 +429,8 @@ namespace DroidDeck.Tests
                     texts.AddRange((f.Options ?? new()).Select(o => o.Label));
                 }
             }
-            Assert.Empty(texts.Where(t => !en.ContainsKey(t)));
-            Assert.Empty(texts.Where(t => !es.ContainsKey(t)));
+            Assert.DoesNotContain(texts, t => !en.ContainsKey(t));
+            Assert.DoesNotContain(texts, t => !es.ContainsKey(t));
         }
     }
 }

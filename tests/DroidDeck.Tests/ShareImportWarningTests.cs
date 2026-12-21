@@ -116,7 +116,7 @@ namespace DroidDeck.Tests
             var (saved, stripped) = await Import(client, new { data = ProfileShare.Encode(Sample()) });
 
             Assert.Equal(3, stripped);
-            Assert.All(saved.Buttons, b => Assert.Empty(DeckButton.ActionSlots.Where(s => ActionPolicy.IsPrivileged(b.ActionFor(s)))));
+            Assert.All(saved.Buttons, b => Assert.DoesNotContain(DeckButton.ActionSlots, s => ActionPolicy.IsPrivileged(b.ActionFor(s))));
             Assert.Null(saved.Buttons.Single(b => b.Label == "Hora").DynamicType);
             Assert.Equal("media", saved.Buttons.Single(b => b.Label == "Volume").Action!.Type);
         }
