@@ -2,7 +2,7 @@
 
 ## Requirements
 
-- Windows 10 1809+ with the **.NET 8 SDK**.
+- Windows 10 1809+ (or Linux/macOS on the `net10.0` target) with the **.NET 10 SDK**.
 - **Flutter** (stable channel) for the app; Android SDK and JDK 17 for the APK.
 
 ## Backend
@@ -10,7 +10,7 @@
 ```powershell
 # run (tray app + server at http://localhost:4787)
 cd DroidDeck
-dotnet run
+dotnet run -f net10.0-windows10.0.26100.0   # or -f net10.0 on Linux/macOS
 
 # build the solution
 dotnet build DroidDeck.sln -c Debug

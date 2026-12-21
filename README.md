@@ -56,14 +56,16 @@ talks to it over your local network.
 | 🗂️ **Profiles** | Folders, long-press and double-tap actions, automatic switching by the focused app, `.droiddeck` backups, and an offline copy of the deck on the phone. |
 | 🔊 **Audio mixer** | Mute apps, change device volume, toggle the mic. The phone also has a full per-app mixer. |
 | ⏯️ **Media** | Play/pause, next, previous for whatever is playing in Windows (Spotify, browser, players). |
-| 📊 **Live monitors** | CPU, GPU, RAM and network gauges that update every second. |
+| 📊 **Live monitors** | CPU, GPU, RAM, disk, battery, ping and network gauges that update every second; website status monitor (HTTP code & latency). |
 | 💬 **Discord** | Mute/deafen, join channels, voice volume, push-to-talk, per-user volume, native soundboard. |
 | 🎥 **OBS Studio** | Scenes, recording, streaming, virtual camera, replay buffer, mute and show/hide sources, filters, chapter markers, screenshots — with live state. |
 | 🎵 **Soundboard** | Search and play sounds from MyInstants, routed to your mic through VB-Cable. |
 | 💡 **Smart home** | Home Assistant, and Tuya / Smart Life lights, plugs and switches — toggles, dimmers and colours, with real state. |
 | 🎧 **Spotify** | Player, like, shuffle, playlists and the album cover on the button (Premium). |
 | 📡 **Twitch & YouTube** | Markers, clips, ads, polls and chat; live status and viewers. |
-| 🔁 **Two states & info** | Toggle buttons with their own icon and label; clock, weather, now playing, Windows notifications, command output and URL values on a button; record macros from the keyboard. |
+| 🔁 **Two states & info** | Toggle buttons with their own icon and label; digital & analog clock, monthly calendar and multi-ICS agenda, weather, now playing, notes, RSS feeds, photo frame, Windows notifications, command output and URL values on a button; record macros from the keyboard. |
+| 🖱️ **Phone as PC tool** | Use a deck tile as a **trackpad**, **voice dictation** mic or **phone webcam** (streamed to OBS/browser). |
+| 🧠 **AI tools** | Track usage across AI providers (OpenCode, LiteLLM, etc.) and monitor live AI sessions with one-tap permission approvals from the phone. |
 | 🎚️ **Sliders & big buttons** | Volume sliders for the PC, the mic or one app; buttons that span several cells; animated GIF icons. |
 | 🤖 **Automations** | Press a button by itself at a set time, when an app opens or closes, or when the PC wakes up. |
 | 📥 **Import & share** | Import Elgato Stream Deck profiles, share a profile by link or QR, start from the [profile gallery](https://me.gf2.in/DroidDeck/gallery/). |
@@ -146,7 +148,7 @@ This is a monorepo with both halves of the project, which evolve together:
 
 ```
 DroidDeck/
-  DroidDeck/  C# backend (.NET 8 / WinForms tray + ASP.NET Core + SignalR). Serves the API and the web configurator.
+  DroidDeck/  C# backend (.NET 10, dual-target net10.0 + Windows: native tray without WinForms + ASP.NET Core + SignalR). Serves the API and the web configurator.
   app/        Flutter app: phone runtime + web configurator (same codebase).
   tests/      Backend tests.
   scripts/    Utilities (deploy the web build to wwwroot).
@@ -160,7 +162,7 @@ App and backend share a contract: **REST** (`/api/...`), **SignalR** (`/deckHub`
 
 ```powershell
 # Backend: tray app + web server at http://localhost:4787
-dotnet run --project DroidDeck
+dotnet run --project DroidDeck -f net10.0-windows10.0.26100.0   # or -f net10.0 on Linux/macOS
 
 # Web configurator: flutter build web + copy to DroidDeck/wwwroot
 .\scripts\deploy-web.ps1
@@ -170,7 +172,7 @@ cd app
 flutter build apk --debug --target-platform android-arm64
 ```
 
-Backend modes: default (tray), `--headless` (server only), `--print-pairing` (prints the pairing URI/QR and exits).
+Backend modes: default (native tray; pairing QR opens at `http://localhost:4787/pair`), `--headless` (server only), `--print-pairing` (prints the pairing URI/QR and exits).
 
 Full details — architecture, tests, releases with semantic-release — in
 [Architecture](https://me.gf2.in/DroidDeck/docs/developers/architecture/) and

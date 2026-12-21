@@ -6,7 +6,7 @@
 
 adaptive
 
-O deck e o configurador são um único app Flutter: Android (APK) e navegador (iPhone, iPad, tablet, outro PC, e o próprio PC como configurador). A interface deve respeitar as convenções de cada sistema onde roda. Há também a parte do PC: um app de bandeja do Windows (menu da bandeja e janela de pareamento em WinForms) e o servidor local.
+O deck e o configurador são um único app Flutter: Android (APK) e navegador (iPhone, iPad, tablet, outro PC, e o próprio PC como configurador). A interface deve respeitar as convenções de cada sistema onde roda. Há também a parte do PC: um backend .NET 10 com bandeja nativa sem WinForms (menu da bandeja e tela de pareamento local em `/pair`) e o servidor local.
 
 ## Users
 
@@ -42,7 +42,7 @@ Existe outro projeto chamado DroidDeck (roda jogos da Steam no Android). Toda su
 - Windows 10/11 no PC; Android 7+ no celular; navegador moderno para o deck web (iPhone sem app nativo: publicar na App Store exige conta paga, decisão adiada).
 - Sem servidor na nuvem: tudo roda no PC do usuário.
 - Ações privilegiadas (programa, atalho, janela, script, HTTP, comando, URL) só no configurador do PC; conexões do celular, inclusive pelo USB, contam como remotas.
-- Linux e macOS no PC: fora do escopo por enquanto.
+- Linux e macOS no PC: base `.NET 10` portável (`net10.0`) pronta com bandeja nativa e servidor completo; integrações específicas de cada SO (entrada, mídia, mixer) entram aos poucos.
 - Distribuição: GitHub Releases, site me.gf2.in/DroidDeck, winget (em revisão). Play Store e F-Droid ainda não (exigem cadastro).
 
 ## Brand Commitments

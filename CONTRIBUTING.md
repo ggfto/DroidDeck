@@ -1,7 +1,7 @@
 # Contributing to DroidDeck
 
-Thanks for wanting to help! DroidDeck has two halves that live in this repository: the Windows app
-(`DroidDeck/`, C# / .NET 8) and the phone app plus web configurator (`app/`, Flutter).
+Thanks for wanting to help! DroidDeck has two halves that live in this repository: the PC backend
+(`DroidDeck/`, C# / .NET 10, targeting `net10.0` + Windows) and the phone app plus web configurator (`app/`, Flutter).
 
 ## Good ways to start
 
@@ -23,8 +23,8 @@ Not sure where something goes? Ask in [Discussions](https://github.com/ggfto/Dro
 ## Building and testing
 
 ```powershell
-dotnet test tests/DroidDeck.Tests          # backend tests
-dotnet run --project DroidDeck             # tray app + server at http://localhost:4787
+dotnet test DroidDeck.sln                                      # backend tests (both targets)
+dotnet run --project DroidDeck -f net10.0-windows10.0.26100.0  # tray app + server at http://localhost:4787 (or -f net10.0)
 
 cd app
 flutter analyze

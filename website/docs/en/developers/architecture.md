@@ -4,7 +4,7 @@ DroidDeck is a monorepo with two halves that evolve together:
 
 ```
 DroidDeck/
-  DroidDeck/     C# backend (.NET 8): WinForms tray + ASP.NET Core + SignalR. Serves the API and the web app.
+  DroidDeck/     C# backend (.NET 10): native cross-platform tray (no WinForms) + ASP.NET Core + SignalR. Serves the API and the web app.
   app/           Flutter app: the phone runtime and the web configurator (same code).
   tests/         Backend tests.
   scripts/       Utilities (deploying the web build to wwwroot).
@@ -13,8 +13,10 @@ DroidDeck/
 
 ## Backend (`DroidDeck/`)
 
-- **Host**: `Program.cs` starts ASP.NET Core on `0.0.0.0:4787` and the WinForms tray
-  (`frmPrincipal.cs`), unless `--headless` is passed. Services are registered by area in
+- **Host**: `Program.cs` starts ASP.NET Core on `0.0.0.0:4787` and the native system tray
+  (`Lib/Tray/`: Win32 `Shell_NotifyIconW` on Windows, D-Bus `StatusNotifierItem` on Linux,
+  ObjC `NSStatusItem` on macOS), unless `--headless` / `--no-tray` is passed. Local QR pairing
+  opens at `/pair` (loopback-only). Services are registered by area in
   `ServiceRegistration.cs` (`AddDeckCore`, `AddActionProviders`, `AddIntegrations`).
 - **Auth**: `Auth/` — API-key authentication handler (header, bearer or `access_token` query),
   constant-time comparison. The key is generated in `%LocalAppData%\DroidDeck\apikey`.
@@ -36,13 +38,15 @@ DroidDeck/
 - **Localization**: `Lib/Localization.cs` — `L.T("…")` answers in the request's language, read from the same `app/assets/i18n/*.json` files as the app (embedded in the executable); missing strings fall back to English.
 - **Discovery**: `Lib/DiscoveryServer.cs` — UDP 7573 responder.
 - **Static web**: the Flutter web build is served from `wwwroot/`.
-- **Cross-platform (in progress)**: the core (HTTP, SignalR, profiles, network integrations) is
-  already portable; Windows-only pieces sit behind `Lib/PlatformInfo.cs` and per-service guards —
-  the WinForms tray (other systems run headless), WinRT media, WASAPI mixer, Voicemeeter,
-  performance counters, DPAPI, netsh and the foreground watcher degrade or don't register off
-  Windows. Network/disk/ping monitors and Linux RAM (`/proc/meminfo`) already run elsewhere;
-  media (MPRIS/MediaRemote), input (ydotool/uinput, accessibility) and the systray are the next
-  steps, one system at a time.
+- **Cross-platform (in progress)**: the backend multi-targets `net10.0` and
+  `net10.0-windows10.0.26100.0`, with zero WinForms and `SkiaSharp` for portable image processing.
+  The core (HTTP, SignalR, profiles, network integrations, plugins, image resizing) runs on
+  `net10.0`; Windows-only pieces sit behind `Lib/PlatformInfo.cs`, `IMediaControl`,
+  `IAudioDeviceEnumerator` (`AudioTypes`) and `#if WINDOWS` guards — WinRT media, WASAPI mixer,
+  Voicemeeter, performance counters, WMI, DPAPI, netsh and the foreground watcher degrade or don't
+  register off Windows. Network/disk/ping monitors and Linux RAM (`/proc/meminfo`) already run
+  elsewhere; native media (MPRIS/MediaRemote), input (ydotool/uinput, CGEvent) and per-OS audio
+  mixers are the next steps, one system at a time.
 
 ## App (`app/`)
 

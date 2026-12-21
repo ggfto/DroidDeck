@@ -56,14 +56,16 @@ app na bandeja do sistema; o celular conversa com ele pela rede local.
 | 🗂️ **Perfis** | Pastas, ações de toque longo e toque duplo, troca automática pelo app em foco, backup `.droiddeck` e uma cópia offline do deck no celular. |
 | 🔊 **Mixer de áudio** | Silencie apps, ajuste o volume de dispositivos, ligue e desligue o microfone. O celular também tem um mixer completo por app. |
 | ⏯️ **Mídia** | Tocar/pausar, próxima e anterior para o que estiver tocando no Windows (Spotify, navegador, players). |
-| 📊 **Monitores ao vivo** | Medidores de CPU, GPU, RAM e rede atualizados a cada segundo. |
+| 📊 **Monitores ao vivo** | Medidores de CPU, GPU, RAM, disco, bateria, ping e rede atualizados a cada segundo; monitor de status de sites (HTTP e latência). |
 | 💬 **Discord** | Silenciar/ensurdecer, entrar em canais, volume de voz, push-to-talk, volume por usuário, soundboard nativo. |
 | 🎥 **OBS Studio** | Cenas, gravação, transmissão, câmera virtual, replay buffer, silenciar e mostrar/ocultar fontes, filtros, marcadores de capítulo, capturas — com estado ao vivo. |
 | 🎵 **Soundboard** | Busque e toque sons do MyInstants, enviados para o seu microfone pelo VB-Cable. |
 | 💡 **Casa inteligente** | Home Assistant, e lâmpadas, tomadas e interruptores Tuya / Smart Life — liga/desliga, brilho e cores, com estado real. |
 | 🎧 **Spotify** | Player, curtir, aleatório, playlists e a capa do álbum no botão (Premium). |
 | 📡 **Twitch e YouTube** | Marcadores, clipes, anúncios, enquetes e chat; ao vivo e espectadores. |
-| 🔁 **Dois estados e informação** | Botões liga/desliga com ícone e rótulo próprios; relógio, clima, tocando agora, notificações do Windows, saída de comando e valores de URL no botão; macros gravadas pelo teclado. |
+| 🔁 **Dois estados e informação** | Botões liga/desliga com ícone e rótulo próprios; relógio digital e analógico, calendário do mês e agenda com vários feeds ICS, clima, tocando agora, notas, feed RSS, porta-retratos, notificações do Windows, saída de comando e valores de URL no botão; macros gravadas pelo teclado. |
+| 🖱️ **Celular como ferramenta do PC** | Use um botão do deck como **trackpad**, **ditado por voz** ou **webcam do celular** (transmitida para OBS/navegador). |
+| 🧠 **Ferramentas de IA** | Acompanhe o uso/orçamento de provedores de IA (OpenCode, LiteLLM etc.) e gerencie sessões de IA com aprovações pelo celular. |
 | 🎚️ **Controles deslizantes e botões grandes** | Controles de volume do PC, do microfone ou de um app; botões que ocupam várias casas; ícones em GIF animado. |
 | 🤖 **Automações** | Um botão apertado sozinho num horário, quando um app abre ou fecha, ou quando o PC volta da suspensão. |
 | 📥 **Importar e compartilhar** | Importe perfis do Stream Deck da Elgato, compartilhe um perfil por link ou QR, comece pela [galeria de perfis](https://me.gf2.in/DroidDeck/gallery/). |
@@ -142,7 +144,7 @@ Monorepo com as duas metades do projeto, que evoluem juntas:
 
 ```
 DroidDeck/
-  DroidDeck/  Backend C# (.NET 8 / WinForms tray + ASP.NET Core + SignalR). Serve a API e o configurador web.
+  DroidDeck/  Backend C# (.NET 10, dual-target net10.0 + Windows: bandeja nativa sem WinForms + ASP.NET Core + SignalR). Serve a API e o configurador web.
   app/        App Flutter: runtime no celular + configurador web (mesmo código).
   tests/      Testes do backend.
   scripts/    Utilitários (deploy do web para o wwwroot).
@@ -156,7 +158,7 @@ O app e o backend compartilham um contrato: **REST** (`/api/...`), **SignalR** (
 
 ```powershell
 # Backend: app de bandeja + servidor web em http://localhost:4787
-dotnet run --project DroidDeck
+dotnet run --project DroidDeck -f net10.0-windows10.0.26100.0   # ou -f net10.0 no Linux/macOS
 
 # Configurador web: flutter build web + copia para DroidDeck/wwwroot
 .\scripts\deploy-web.ps1
@@ -166,7 +168,7 @@ cd app
 flutter build apk --debug --target-platform android-arm64
 ```
 
-Modos do backend: padrão (bandeja), `--headless` (só servidor), `--print-pairing` (imprime a URI/QR de pareamento e sai).
+Modos do backend: padrão (bandeja nativa; pareamento QR abre em `http://localhost:4787/pair`), `--headless` (só servidor), `--print-pairing` (imprime a URI/QR de pareamento e sai).
 
 Detalhes completos — arquitetura, testes, releases com semantic-release — em
 [Arquitetura](https://me.gf2.in/DroidDeck/docs/pt/developers/architecture/) e
