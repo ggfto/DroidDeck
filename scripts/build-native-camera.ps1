@@ -7,7 +7,8 @@ $nativeDir = Join-Path $root 'native'
 $buildDir = Join-Path $nativeDir 'build'
 $outDir = Join-Path $root 'DroidDeck\Platform\Camera'
 
-cmake -S $nativeDir -B $buildDir -G "Visual Studio 17 2022" -A x64
+# Auto-detecta o gerador Visual Studio mais recente instalado (VS 2022, VS 2026, etc.).
+cmake -S $nativeDir -B $buildDir -A x64
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 cmake --build $buildDir --config Release --parallel
