@@ -31,6 +31,10 @@ namespace DroidDeck.Lib
 
         public string? CurrentVersion => _manager.CurrentVersion?.ToString();
 
+        /// <summary>Versão gravada no binário (ex.: no .zip portátil ou build local).</summary>
+        public static string AssemblyVersion =>
+            typeof(AppUpdater).Assembly.GetName().Version?.ToString(3) ?? "0.0.0";
+
         public string? PendingVersion => _ready?.TargetFullRelease.Version.ToString();
 
         /// <summary>Checa agora e depois a cada <see cref="CheckInterval"/>.</summary>

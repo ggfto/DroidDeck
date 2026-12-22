@@ -366,5 +366,9 @@
   "Uso de IA (Claude, Codex, OpenCode, agy, LiteLLM, FreeLLMAPI)": "AI उपयोग (Claude, Codex, OpenCode, agy, LiteLLM, FreeLLMAPI)",
   "O agy CLI não tem limites de plano; mostre os tokens.": "agy CLI में प्लान सीमा नहीं है; टोकन दिखाएँ।",
   "Sessões recentes do Claude Code, Codex, OpenCode e agy neste PC (modelo, tokens e última atividade).": "इस PC पर हालिया Claude Code, Codex, OpenCode और agy सत्र (मॉडल, टोकन और अंतिम गतिविधि)।",
-  "Cada ferramenta mostra do seu jeito: OpenCode e agy só tokens e o LiteLLM o gasto em dólar, no modo escolhido abaixo.": "प्रत्येक टूल अपने तरीके से दिखाता है: OpenCode और agy केवल टोकन, और LiteLLM डॉलर खर्च, नीचे चुने गए मोड में।"
+  "Cada ferramenta mostra do seu jeito: OpenCode e agy só tokens e o LiteLLM o gasto em dólar, no modo escolhido abaixo.": "प्रत्येक टूल अपने तरीके से दिखाता है: OpenCode और agy केवल टोकन, और LiteLLM डॉलर खर्च, नीचे चुने गए मोड में।",
+  "DroidDeck v{version} (sem instalador)": "DroidDeck v{version} (इंस्टॉलर के बिना)",
+  "App v{app} · PC v{pc}": "ऐप v{app} · PC v{pc}",
+  "App v{app}": "ऐप v{app}",
+  "DroidDeck PC v{pc}": "DroidDeck PC v{pc}"
 }

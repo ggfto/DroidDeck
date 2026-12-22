@@ -9,6 +9,7 @@ import 'package:droiddeck/src/config/triggers_page.dart';
 import 'package:droiddeck/src/config/pc_switcher.dart';
 import 'package:droiddeck/src/connection/pc_store.dart';
 import 'package:flutter/material.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'qr_scan_page.dart';
@@ -26,11 +27,49 @@ class ConfigPage extends StatefulWidget {
 class ConfigPageState extends State<ConfigPage> {
   final _ipController = TextEditingController();
   bool _isLoading = false;
+  String? _appVersion;
+  String? _pcVersion;
 
   @override
   void initState() {
     super.initState();
     _loadIP();
+    _loadVersions();
+  }
+
+  Future<void> _loadVersions() async {
+    String? appVer;
+    String? pcVer;
+    if (!kIsWeb) {
+      try {
+        final info = await PackageInfo.fromPlatform();
+        if (info.version.isNotEmpty) appVer = info.version;
+      } catch (_) {}
+    }
+    try {
+      final data = await Injector.get<DroidDeckClient>().getJson('/api/system/info');
+      if (data is Map) {
+        final v = '${data['version'] ?? ''}'.trim();
+        if (v.isNotEmpty) pcVer = v;
+      }
+    } catch (_) {}
+    if (!mounted) return;
+    setState(() {
+      _appVersion = appVer;
+      _pcVersion = pcVer;
+    });
+  }
+
+  String? _versionFooterText() {
+    if (kIsWeb) {
+      return _pcVersion != null ? tr('DroidDeck PC v{pc}', {'pc': _pcVersion!}) : null;
+    }
+    if (_appVersion != null && _pcVersion != null) {
+      return tr('App v{app} · PC v{pc}', {'app': _appVersion!, 'pc': _pcVersion!});
+    }
+    if (_appVersion != null) return tr('App v{app}', {'app': _appVersion!});
+    if (_pcVersion != null) return tr('DroidDeck PC v{pc}', {'pc': _pcVersion!});
+    return null;
   }
 
   List<SavedPc> _pcs = [];
@@ -366,6 +405,18 @@ class ConfigPageState extends State<ConfigPage> {
               trailing: const Icon(Icons.open_in_new),
               onTap: _openRepo,
             ),
+            if (_versionFooterText() case final versionText?)
+              Padding(
+                padding: const EdgeInsets.only(top: 16, bottom: 8),
+                child: Text(
+                  versionText,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
           ],
           ),
         ),

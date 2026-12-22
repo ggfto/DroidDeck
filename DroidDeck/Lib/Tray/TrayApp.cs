@@ -106,7 +106,9 @@ namespace DroidDeck.Lib.Tray
             var version = Program.Updater.CurrentVersion;
             items.Add(new TrayMenuItem
             {
-                Label = version != null ? $"DroidDeck v{version}" : L.Ui("DroidDeck (sem instalador)"),
+                Label = version != null
+                    ? $"DroidDeck v{version}"
+                    : L.Ui("DroidDeck v{version} (sem instalador)", ("version", AppUpdater.AssemblyVersion)),
                 Enabled = false,
             });
             items.Add(new TrayMenuItem
