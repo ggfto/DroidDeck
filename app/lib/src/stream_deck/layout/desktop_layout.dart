@@ -32,6 +32,7 @@ class SteamDeckDesktopLayout extends StatefulWidget {
 
 class _SteamDeckDesktopLayoutState extends State<SteamDeckDesktopLayout> {
   DeckButton? _selectedButton;
+  DeckButton? _draggingButton;
 
   @override
   void initState() {
@@ -390,15 +391,35 @@ class _SteamDeckDesktopLayoutState extends State<SteamDeckDesktopLayout> {
                             height: cell,
                             child: _buildSlot(row, col, null),
                           ),
-                    // Botões grandes ocupam várias casas.
+                    // Botões grandes (retangulares ou deformados em L).
                     for (final p in layout.placements)
                       Positioned(
                         left: p.column * step,
                         top: p.row * step,
                         width: size(p.columnSpan),
                         height: size(p.rowSpan),
-                        child: _buildSlot(p.row, p.column, p.button),
+                        child: _buildSlot(
+                          p.row,
+                          p.column,
+                          p.button,
+                          placement: p,
+                          cellSize: cell,
+                          spacing: spacing,
+                        ),
                       ),
+                    // Durante um arrasto, cada célula vira um alvo independente para
+                    // permitir soltar num quadrante específico de um botão grande e
+                    // deformá-lo (ex.: soltar em L1C2 de um 2×2).
+                    if (_draggingButton != null)
+                      for (var row = 0; row < rows; row++)
+                        for (var col = 0; col < cols; col++)
+                          Positioned(
+                            left: col * step,
+                            top: row * step,
+                            width: cell,
+                            height: cell,
+                            child: _buildCellDropOverlay(layout, row, col),
+                          ),
                   ],
                 ),
               ),
@@ -415,78 +436,149 @@ class _SteamDeckDesktopLayoutState extends State<SteamDeckDesktopLayout> {
     });
   }
 
-  Widget _buildSlot(int row, int col, DeckButton? existing) {
-    final scheme = Theme.of(context).colorScheme;
-    final isSelectedPos =
-        _selectedButton?.row == row && _selectedButton?.column == col;
-
-    void select(DeckButton b) {
-      if (_selectedButton?.row == b.row && _selectedButton?.column == b.column) return;
-      _guardDirty(() => setState(() => _selectedButton = b));
+  bool _isSelected(int row, int col, DeckButton? existing) {
+    final sel = _selectedButton;
+    if (sel == null) return false;
+    if (existing != null && existing.id.isNotEmpty && sel.id.isNotEmpty) {
+      return sel.id == existing.id;
     }
+    return sel.row == row && sel.column == col;
+  }
 
+  Widget _buildCellDropOverlay(GridLayout layout, int row, int col) {
+    final scheme = Theme.of(context).colorScheme;
     return DragTarget<DeckButton>(
       onWillAcceptWithDetails: (d) => d.data.row != row || d.data.column != col,
       onAcceptWithDetails: (d) {
+        setState(() {
+          _draggingButton = null;
+          _selectedButton = null;
+        });
         widget.controller.moveButton(d.data, row, col);
-        setState(() => _selectedButton = null);
       },
-      builder: (context, candidate, rejected) {
-        final highlight = candidate.isNotEmpty;
-        final decoration = BoxDecoration(
-          border: Border.all(
-            color: highlight
-                ? scheme.tertiary
-                : (isSelectedPos ? scheme.primary : Colors.transparent),
-            width: 3,
+      builder: (context, candidate, _) {
+        if (candidate.isEmpty) return const SizedBox.expand();
+        final moved = candidate.first;
+        final willDeform = moved != null && canDeformAt(layout, moved, row, col);
+        final color = willDeform ? scheme.primary : scheme.tertiary;
+        return Container(
+          decoration: BoxDecoration(
+            color: color.withValues(alpha: 0.22),
+            border: Border.all(color: color, width: 3),
+            borderRadius: BorderRadius.circular(12),
           ),
-          borderRadius: BorderRadius.circular(12),
-        );
-
-        // Slot vazio: a própria célula seleciona/cria um botão novo.
-        if (existing == null) {
-          return Semantics(
-            button: true,
-            label: tr('Criar botão'),
-            child: InkWell(
-              borderRadius: BorderRadius.circular(12),
-              onTap: () => select(
-                  DeckButton(id: '', row: row, column: col, label: '', action: null)),
-              child: Container(
-                decoration: decoration,
-                child: const DeckEmptyTile(),
-              ),
-            ),
-          );
-        }
-
-        // Botão existente: o PRÓPRIO botão trata o toque (seleciona para editar),
-        // já que ele tem gesto interno. Fica arrastável para mover/trocar.
-        final buttonWidget = Container(
-          decoration: decoration,
-          child: DynamicDeckButton(
-            button: existing,
-            onTap: () => select(existing),
-            onLongPress: () => select(existing),
-          ),
-        );
-
-        return Draggable<DeckButton>(
-          data: existing,
-          feedback: SizedBox(
-            width: 90,
-            height: 90,
-            child: Opacity(
-              opacity: 0.85,
-              child: DynamicDeckButton(
-                  button: existing, onTap: () {}, onLongPress: () {}),
-            ),
-          ),
-          childWhenDragging: Opacity(opacity: 0.3, child: buttonWidget),
-          child: buttonWidget,
         );
       },
     );
+  }
+
+  Widget _buildSlot(
+    int row,
+    int col,
+    DeckButton? existing, {
+    GridPlacement? placement,
+    double cellSize = 0,
+    double spacing = 12,
+  }) {
+    final scheme = Theme.of(context).colorScheme;
+    final isSelectedPos = _isSelected(row, col, existing);
+    final shape = placement != null && placement.isIrregular
+        ? DeckTileShape(
+            cells: placement.cells,
+            rowSpan: placement.rowSpan,
+            columnSpan: placement.columnSpan,
+            cellSize: cellSize,
+            spacing: spacing,
+          )
+        : null;
+
+    void select(DeckButton b) {
+      if (_isSelected(b.row, b.column, b)) return;
+      _guardDirty(() => setState(() => _selectedButton = b));
+    }
+
+    // Slot vazio: a própria célula seleciona/cria um botão novo.
+    if (existing == null) {
+      final decoration = BoxDecoration(
+        border: Border.all(
+          color: isSelectedPos ? scheme.primary : Colors.transparent,
+          width: 3,
+        ),
+        borderRadius: BorderRadius.circular(12),
+      );
+      return Semantics(
+        button: true,
+        label: tr('Criar botão'),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: () => select(
+              DeckButton(id: '', row: row, column: col, label: '', action: null)),
+          child: Container(
+            decoration: decoration,
+            child: const DeckEmptyTile(),
+          ),
+        ),
+      );
+    }
+
+    Widget buttonWidget = DynamicDeckButton(
+      button: existing,
+      onTap: () => select(existing),
+      onLongPress: () => select(existing),
+    );
+
+    if (shape != null) {
+      buttonWidget = DeckTileShapeScope(
+        shape: shape,
+        child: IrregularTileClip(
+          shape: shape,
+          borderColor: isSelectedPos ? scheme.primary : null,
+          child: buttonWidget,
+        ),
+      );
+    } else {
+      buttonWidget = Container(
+        decoration: BoxDecoration(
+          border: Border.all(
+            color: isSelectedPos ? scheme.primary : Colors.transparent,
+            width: 3,
+          ),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: buttonWidget,
+      );
+    }
+
+    Widget draggable = Draggable<DeckButton>(
+      data: existing,
+      onDragStarted: () => setState(() => _draggingButton = existing),
+      onDragEnd: (_) {
+        if (mounted && _draggingButton != null) {
+          setState(() => _draggingButton = null);
+        }
+      },
+      onDraggableCanceled: (_, __) {
+        if (mounted && _draggingButton != null) {
+          setState(() => _draggingButton = null);
+        }
+      },
+      feedback: SizedBox(
+        width: 90,
+        height: 90,
+        child: Opacity(
+          opacity: 0.85,
+          child: DynamicDeckButton(
+              button: existing, onTap: () {}, onLongPress: () {}),
+        ),
+      ),
+      childWhenDragging: Opacity(opacity: 0.3, child: buttonWidget),
+      child: buttonWidget,
+    );
+
+    if (shape != null) {
+      draggable = PathHitTest(path: shape.buildPath(), child: draggable);
+    }
+    return draggable;
   }
 
   void _createNewProfile() {

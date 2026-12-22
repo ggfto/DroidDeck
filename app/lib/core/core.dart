@@ -32,5 +32,6 @@ export 'theme/app_theme.dart';
 export 'theme/theme_controller.dart';
 export 'theme/theme_file.dart';
 export 'ui/molecules/deck_tile.dart';
+export 'ui/molecules/irregular_tile_shape.dart';
 export 'web_mode.dart';
 export 'ui/friendly_error.dart';

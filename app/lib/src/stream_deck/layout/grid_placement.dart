@@ -1,6 +1,10 @@
+import 'dart:collection';
+
 import 'package:droiddeck/core/core.dart';
 
-/// Onde cada botão fica na grade, com os botões grandes (que ocupam várias casas).
+/// Onde cada botão fica na grade, com os botões grandes (que ocupam várias casas) e
+/// deformação dinâmica em memória (ex.: formato em L quando outro botão ocupa um dos
+/// quadrantes).
 class GridPlacement {
   final DeckButton button;
   final int row;
@@ -8,7 +12,26 @@ class GridPlacement {
   final int rowSpan;
   final int columnSpan;
 
-  const GridPlacement(this.button, this.row, this.column, this.rowSpan, this.columnSpan);
+  /// Células relativas `(dr, dc)` efetivamente ocupadas dentro de `rowSpan × columnSpan`.
+  final Set<(int, int)> cells;
+
+  GridPlacement(
+    this.button,
+    this.row,
+    this.column,
+    this.rowSpan,
+    this.columnSpan, {
+    Set<(int, int)>? cells,
+  }) : cells = cells ??
+            {
+              for (var r = 0; r < rowSpan; r++)
+                for (var c = 0; c < columnSpan; c++) (r, c),
+            };
+
+  /// Verdadeiro quando o botão não preenche o retângulo inteiro (ex.: formato em L).
+  bool get isIrregular => cells.length < rowSpan * columnSpan;
+
+  bool covers(int r, int c) => cells.contains((r - row, c - column));
 }
 
 class GridLayout {
@@ -25,42 +48,142 @@ class GridLayout {
 
   bool isFree(int row, int column) => !covered.contains(key(row, column));
 
-  /// Botões fora da grade somem; o tamanho é cortado na borda. Um botão cujo canto cai
-  /// dentro de um botão grande anterior (lendo de cima para baixo) fica escondido, e um
-  /// botão grande não cobre casas já ocupadas: ele encolhe até caber.
+  /// Retorna o [GridPlacement] que ocupa a casa `(row, column)`, ou null se estiver livre.
+  GridPlacement? placementAt(int row, int column) {
+    for (final p in placements) {
+      if (p.covers(row, column)) return p;
+    }
+    return null;
+  }
+
+  /// Botões fora da grade somem; o tamanho é cortado na borda. Um botão grande não cobre
+  /// casas ocupadas por outros botões: em memória, ele cede os quadrantes ocupados e
+  /// mantém o maior bloco ortogonalmente conectado à sua âncora `(row, column)` (ex.: um
+  /// 2×2 cujo quadrante `L1C2` recebe outro botão passa a ocupar os 3 quadrantes em L,
+  /// preservando sua configuração 2×2 salva para voltar ao normal quando `L1C2` esvaziar).
   factory GridLayout.of(List<DeckButton> buttons, int rows, int columns) {
     final sorted = [...buttons]
       ..sort((a, b) => a.row != b.row ? a.row.compareTo(b.row) : a.column.compareTo(b.column));
     final covered = <String>{};
     final placements = <GridPlacement>[];
-    // Os botões de uma casa só reservam o lugar primeiro: um vizinho grande não os engole.
-    final anchors = {for (final b in sorted) key(b.row, b.column)};
+    // Âncoras de todos os botões: um vizinho grande nunca engole a casa principal de outro.
+    final anchors = {
+      for (final b in sorted)
+        if (b.row >= 0 && b.column >= 0 && b.row < rows && b.column < columns)
+          key(b.row, b.column),
+    };
+
+    const dirs = [(-1, 0), (1, 0), (0, -1), (0, 1)];
+
     for (final b in sorted) {
       if (b.row < 0 || b.column < 0 || b.row >= rows || b.column >= columns) continue;
       if (covered.contains(key(b.row, b.column))) continue;
-      var colSpan = b.columnSpan.clamp(1, columns - b.column);
-      var rowSpan = b.rowSpan.clamp(1, rows - b.row);
-      bool blocked(int r, int c) =>
-          (r != b.row || c != b.column) &&
-          (covered.contains(key(r, c)) || anchors.contains(key(r, c)));
-      // Encolhe na largura e depois na altura até não pegar casa de outro botão.
-      while (colSpan > 1 &&
-          [for (var r = b.row; r < b.row + rowSpan; r++) blocked(r, b.column + colSpan - 1)].any((x) => x)) {
-        colSpan--;
+
+      final maxColSpan = b.columnSpan.clamp(1, columns - b.column);
+      final maxRowSpan = b.rowSpan.clamp(1, rows - b.row);
+
+      if (maxColSpan == 1 && maxRowSpan == 1) {
+        covered.add(key(b.row, b.column));
+        placements.add(GridPlacement(b, b.row, b.column, 1, 1));
+        continue;
       }
-      while (rowSpan > 1 &&
-          [for (var c = b.column; c < b.column + colSpan; c++) blocked(b.row + rowSpan - 1, c)].any((x) => x)) {
-        rowSpan--;
-      }
-      for (var r = b.row; r < b.row + rowSpan; r++) {
-        for (var c = b.column; c < b.column + colSpan; c++) {
-          covered.add(key(r, c));
+
+      // Coleta as células da caixa desejada que não conflitam com outros botões e faz
+      // flood-fill ortogonal a partir da âncora para garantir uma única peça conectada.
+      final available = <(int, int)>{};
+      for (var r = b.row; r < b.row + maxRowSpan; r++) {
+        for (var c = b.column; c < b.column + maxColSpan; c++) {
+          final isAnchor = r == b.row && c == b.column;
+          final k = key(r, c);
+          if (!isAnchor && (covered.contains(k) || anchors.contains(k))) continue;
+          available.add((r, c));
         }
       }
-      placements.add(GridPlacement(b, b.row, b.column, rowSpan, colSpan));
+
+      final reachable = <(int, int)>{(b.row, b.column)};
+      final queue = Queue<(int, int)>()..add((b.row, b.column));
+      while (queue.isNotEmpty) {
+        final (r, c) = queue.removeFirst();
+        for (final (dr, dc) in dirs) {
+          final nxt = (r + dr, c + dc);
+          if (available.contains(nxt) && reachable.add(nxt)) {
+            queue.add(nxt);
+          }
+        }
+      }
+
+      var maxR = b.row;
+      var maxC = b.column;
+      for (final (r, c) in reachable) {
+        if (r > maxR) maxR = r;
+        if (c > maxC) maxC = c;
+        covered.add(key(r, c));
+      }
+      final effRowSpan = maxR - b.row + 1;
+      final effColSpan = maxC - b.column + 1;
+      final rel = {for (final (r, c) in reachable) (r - b.row, c - b.column)};
+      placements.add(GridPlacement(
+        b,
+        b.row,
+        b.column,
+        effRowSpan,
+        effColSpan,
+        cells: rel,
+      ));
     }
     return GridLayout._(rows, columns, placements, covered);
   }
+}
+
+/// Verifica se soltar [moved] em `(targetRow, targetCol)` fará algum botão maior ceder
+/// esse quadrante em memória (sem alterar a configuração salva dele).
+bool canDeformAt(
+  GridLayout layout,
+  DeckButton moved,
+  int targetRow,
+  int targetCol,
+) {
+  final target = layout.placementAt(targetRow, targetCol);
+  if (target == null) return false;
+  if (target.button.row == moved.row && target.button.column == moved.column) return false;
+  // Soltar exatamente sobre a âncora faz troca de posição (swap), não deformação.
+  if (target.row == targetRow && target.column == targetCol) return false;
+  return target.cells.length > 1;
+}
+
+/// Aplica o movimento de [moved] para `(targetRow, targetCol)` sem modificar o tamanho
+/// salvo de botões vizinhos.
+///
+/// - Se houver outro botão ancorado exatamente em `(targetRow, targetCol)`, troca de
+///   lugar (swap).
+/// - Caso contrário (casa vazia OU quadrante estendido de um botão maior), apenas move
+///   [moved] para `(targetRow, targetCol)`: o botão maior cede o quadrante em memória
+///   no [GridLayout] e recupera seu tamanho original assim que a casa voltar a ficar livre.
+List<DeckButton> applyDropOnGrid(
+  List<DeckButton> buttons,
+  DeckButton moved,
+  int targetRow,
+  int targetCol,
+) {
+  final srcIdx = buttons.indexWhere(
+    (b) => (moved.id.isNotEmpty && b.id == moved.id) || (b.row == moved.row && b.column == moved.column),
+  );
+  if (srcIdx == -1) return List<DeckButton>.from(buttons);
+  final src = buttons[srcIdx];
+  if (src.row == targetRow && src.column == targetCol) {
+    return List<DeckButton>.from(buttons);
+  }
+
+  final out = List<DeckButton>.from(buttons);
+  final anchorIdx = out.indexWhere(
+    (b) => b.row == targetRow && b.column == targetCol,
+  );
+
+  if (anchorIdx != -1 && anchorIdx != srcIdx) {
+    out[anchorIdx] = out[anchorIdx].copyWith(row: src.row, column: src.column);
+  }
+  out[srcIdx] = src.copyWith(row: targetRow, column: targetCol);
+  return out;
 }
 
 /// Reorganiza os botões numa grade de [columns] colunas, em ordem de leitura (linha,

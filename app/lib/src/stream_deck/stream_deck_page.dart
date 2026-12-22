@@ -53,6 +53,9 @@ class _StreamDeckPageState extends State<StreamDeckPage> {
   /// botões cujo toque longo já tem uma ação própria.
   bool _editMode = false;
 
+  /// Botão sendo arrastado no modo de edição (ativa alvos de soltura célula a célula).
+  DeckButton? _draggingButton;
+
   /// Perfil em que o usuário estava antes de o app em foco trocar de perfil sozinho.
   String? _profileBeforeAuto;
 
@@ -538,9 +541,27 @@ class _StreamDeckPageState extends State<StreamDeckPage> {
               top: p.row * step,
               width: size(p.columnSpan),
               height: size(p.rowSpan),
-              child: _buildCell(p.row, p.column, original[p.button.id] ?? p.button, profiles,
-                  movable: _editMode && !reflow),
+              child: _buildCell(
+                p.row,
+                p.column,
+                original[p.button.id] ?? p.button,
+                profiles,
+                movable: _editMode && !reflow,
+                placement: p,
+                cellSize: g.cell,
+                spacing: g.spacing,
+              ),
             ),
+          if (_editMode && !reflow && _draggingButton != null)
+            for (var row = 0; row < rows; row++)
+              for (var col = 0; col < g.cols; col++)
+                Positioned(
+                  left: col * step,
+                  top: row * step,
+                  width: g.cell,
+                  height: g.cell,
+                  child: _buildMobileDropOverlay(layout, row, col),
+                ),
         ],
       ),
     );
@@ -558,56 +579,112 @@ class _StreamDeckPageState extends State<StreamDeckPage> {
     List<DeckProfile> profiles, {
     bool showEmpty = true,
     bool movable = false,
+    GridPlacement? placement,
+    double cellSize = 0,
+    double spacing = 8,
   }) {
-    final cell = _buildCellContent(row, col, existing, profiles, showEmpty: showEmpty);
-    return movable ? _movableCell(row, col, existing, cell) : cell;
+    final shape = placement != null && placement.isIrregular
+        ? DeckTileShape(
+            cells: placement.cells,
+            rowSpan: placement.rowSpan,
+            columnSpan: placement.columnSpan,
+            cellSize: cellSize,
+            spacing: spacing,
+          )
+        : null;
+    Widget cell = _buildCellContent(row, col, existing, profiles, showEmpty: showEmpty);
+    if (shape != null) {
+      cell = DeckTileShapeScope(
+        shape: shape,
+        child: IrregularTileClip(shape: shape, child: cell),
+      );
+    }
+    return movable ? _movableCell(row, col, existing, cell, shape: shape) : cell;
   }
 
-  /// Modo de edição: segurar um botão e arrastar para outra casa move (ou troca de lugar
-  /// com o que estiver lá), como no configurador do PC.
-  Widget _movableCell(int row, int col, DeckButton? existing, Widget cell) {
+  Widget _buildMobileDropOverlay(GridLayout layout, int row, int col) {
+    final scheme = Theme.of(context).colorScheme;
     return DragTarget<DeckButton>(
       onWillAcceptWithDetails: (d) => d.data.row != row || d.data.column != col,
       onAcceptWithDetails: (d) {
         ThemeController.instance.tapFeedback();
+        setState(() => _draggingButton = null);
         controller.moveButton(d.data, row, col);
       },
       builder: (context, candidate, _) {
-        final scheme = Theme.of(context).colorScheme;
-        final target = candidate.isEmpty
-            ? cell
-            : DecoratedBox(
-                position: DecorationPosition.foreground,
-                decoration: BoxDecoration(
-                  border: Border.all(color: scheme.tertiary, width: 3),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: cell,
-              );
-        if (existing == null) return target;
-        return LayoutBuilder(
-          builder: (context, c) => LongPressDraggable<DeckButton>(
-            data: existing,
-            // Antes do toque longo do botão (500 ms), que abriria o editor.
-            delay: const Duration(milliseconds: 350),
-            hapticFeedbackOnStart: true,
-            feedback: SizedBox(
-              width: c.maxWidth,
-              height: c.maxHeight,
-              child: Material(
-                type: MaterialType.transparency,
-                child: Opacity(
-                  opacity: 0.85,
-                  child: DynamicDeckButton(button: existing, onTap: () {}, onLongPress: () {}),
-                ),
-              ),
-            ),
-            childWhenDragging: Opacity(opacity: 0.3, child: cell),
-            child: target,
+        if (candidate.isEmpty) return const SizedBox.expand();
+        final moved = candidate.first;
+        final willDeform = moved != null && canDeformAt(layout, moved, row, col);
+        final color = willDeform ? scheme.primary : scheme.tertiary;
+        return Container(
+          decoration: BoxDecoration(
+            color: color.withValues(alpha: 0.22),
+            border: Border.all(color: color, width: 3),
+            borderRadius: BorderRadius.circular(12),
           ),
         );
       },
     );
+  }
+
+  /// Modo de edição: segurar um botão e arrastar para outra casa move, troca de lugar
+  /// ou deforma um botão maior cedendo o quadrante onde soltar.
+  Widget _movableCell(
+    int row,
+    int col,
+    DeckButton? existing,
+    Widget cell, {
+    DeckTileShape? shape,
+  }) {
+    if (existing == null) return cell;
+    Widget draggable = LayoutBuilder(
+      builder: (context, c) => LongPressDraggable<DeckButton>(
+        data: existing,
+        // Antes do toque longo do botão (500 ms), que abriria o editor.
+        delay: const Duration(milliseconds: 350),
+        hapticFeedbackOnStart: true,
+        onDragStarted: () => setState(() => _draggingButton = existing),
+        onDragEnd: (_) {
+          if (mounted && _draggingButton != null) {
+            setState(() => _draggingButton = null);
+          }
+        },
+        onDraggableCanceled: (_, __) {
+          if (mounted && _draggingButton != null) {
+            setState(() => _draggingButton = null);
+          }
+        },
+        feedback: SizedBox(
+          width: c.maxWidth,
+          height: c.maxHeight,
+          child: Material(
+            type: MaterialType.transparency,
+            child: Opacity(
+              opacity: 0.85,
+              child: shape != null
+                  ? DeckTileShapeScope(
+                      shape: shape,
+                      child: IrregularTileClip(
+                        shape: shape,
+                        child: DynamicDeckButton(
+                          button: existing,
+                          onTap: () {},
+                          onLongPress: () {},
+                        ),
+                      ),
+                    )
+                  : DynamicDeckButton(button: existing, onTap: () {}, onLongPress: () {}),
+            ),
+          ),
+        ),
+        childWhenDragging: Opacity(opacity: 0.3, child: cell),
+        child: cell,
+      ),
+    );
+    if (shape != null) {
+      draggable = PathHitTest(path: shape.buildPath(), child: draggable);
+    }
+    return draggable;
   }
 
   Widget _buildCellContent(

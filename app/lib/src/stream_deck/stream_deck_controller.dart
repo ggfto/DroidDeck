@@ -246,27 +246,16 @@ class StreamDeckController {
     }
   }
 
-  /// Move um botão para (newRow,newCol); troca de lugar se o destino estiver ocupado.
+  /// Move um botão para (newRow, newCol). Se o destino cair em uma casa de um botão
+  /// maior que 1×1 e remover essa casa deixar o botão restante conectado, ele cede a
+  /// casa e se deforma; caso contrário, troca de lugar.
   Future<void> moveButton(DeckButton button, int newRow, int newCol) async {
     final profile = currentProfile.value;
     if (profile == null) return;
     if (button.row == newRow && button.column == newCol) return;
 
-    final buttons = List<DeckButton>.from(profile.buttons);
-    final srcIdx = buttons
-        .indexWhere((b) => b.row == button.row && b.column == button.column);
-    if (srcIdx == -1) return;
-    final targetIdx =
-        buttons.indexWhere((b) => b.row == newRow && b.column == newCol);
-
-    if (targetIdx != -1 && targetIdx != srcIdx) {
-      // Troca: o botão que estava no destino vai para a posição de origem.
-      buttons[targetIdx] =
-          _copyWithPos(buttons[targetIdx], button.row, button.column);
-    }
-    buttons[srcIdx] = _copyWithPos(buttons[srcIdx], newRow, newCol);
-
-    await updateProfileFull(profile.copyWith(buttons: buttons));
+    final updated = applyDropOnGrid(profile.buttons, button, newRow, newCol);
+    await updateProfileFull(profile.copyWith(buttons: updated));
   }
 
   /// Copia (ou move) [button] para a primeira casa livre de [target], numa grade de
@@ -321,7 +310,4 @@ class StreamDeckController {
       columns: columns.clamp(1, 10),
     ));
   }
-
-  DeckButton _copyWithPos(DeckButton b, int row, int col) =>
-      b.copyWith(row: row, column: col);
 }

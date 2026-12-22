@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../theme/deck_theme.dart';
 import '../../theme/theme_controller.dart';
+import 'irregular_tile_shape.dart';
 
 /// Moldura de um botão do deck, no estilo do tema atual. O conteúdo (ícone,
 /// rótulo) herda a cor certa via IconTheme/DefaultTextStyle — leia com
@@ -42,6 +43,10 @@ class DeckTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final shape = DeckTileShapeScope.maybeOf(context);
+    if (shape != null) {
+      return _buildIrregular(context, shape);
+    }
     final deck = DeckTheme.of(context);
     final on = activeColor ?? deck.activeColor;
     // Nos estilos de traço, cor neutra (o cinza padrão do editor) não tem o que
@@ -142,6 +147,115 @@ class DeckTile extends StatelessWidget {
 
     if (onTap == null && onLongPress == null) return tile;
     return _Pressable(onTap: onTap, onLongPress: onLongPress, child: tile);
+  }
+
+  /// Versão para botões deformados (ex.: formato em L): pinta fundo, sombra e traço
+  /// seguindo o polígono exato das células ocupadas e posiciona o conteúdo no maior
+  /// retângulo inscrito.
+  Widget _buildIrregular(BuildContext context, DeckTileShape shape) {
+    final deck = DeckTheme.of(context);
+    final on = activeColor ?? deck.activeColor;
+    final accent =
+        color != null && HSLColor.fromColor(color!).saturation >= 0.15
+        ? color
+        : null;
+
+    final Color fill;
+    final Color fg;
+    Color? stroke;
+    double strokeWidth = 0;
+    double radius = 8;
+    bool shadow = false;
+
+    switch (deck.tileStyle) {
+      case DeckTileStyle.solid:
+        fill = active ? on : (color ?? deck.tileColor);
+        final themed = !active && color == null ? deck.solidForeground : null;
+        fg = themed ??
+            (fill.computeLuminance() > 0.55 ? Colors.black87 : Colors.white);
+        if (bleed && active) {
+          stroke = on;
+          strokeWidth = 3;
+        }
+        shadow = true;
+      case DeckTileStyle.outline:
+        final tint = legibleOn(
+          active ? on : (accent ?? deck.outline),
+          deck.background,
+        );
+        fg = active
+            ? deck.foreground
+            : (accent != null ? tint : deck.foreground);
+        fill = Color.alphaBlend(
+          tint.withValues(alpha: active ? 0.35 : 0.08),
+          deck.tileColor,
+        );
+        stroke = tint;
+        strokeWidth = 2;
+        radius = 10;
+      case DeckTileStyle.frame:
+        final tint = accent != null
+            ? legibleOn(accent, deck.background)
+            : deck.outline;
+        final activeTint = legibleOn(on, deck.background);
+        fg = accent != null ? tint : deck.foreground;
+        fill = active
+            ? Color.alphaBlend(
+                activeTint.withValues(alpha: 0.30),
+                deck.tileColor,
+              )
+            : deck.tileColor;
+        stroke = active ? activeTint : tint;
+        strokeWidth = 2;
+        radius = 10;
+    }
+
+    final path = shape.buildPath(radius: radius);
+    final innerPath = stroke != null
+        ? shape.buildPath(radius: math.max(2, radius - strokeWidth / 2), inset: strokeWidth / 2)
+        : null;
+    final contentRect = shape.contentRect;
+
+    final body = CustomPaint(
+      painter: _IrregularTilePainter(
+        path: path,
+        strokePath: innerPath,
+        fill: fill,
+        stroke: stroke,
+        strokeWidth: strokeWidth,
+        shadow: shadow,
+      ),
+      foregroundPainter: bleed && stroke != null
+          ? _IrregularTilePainter(
+              path: path,
+              strokePath: innerPath,
+              fill: null,
+              stroke: stroke,
+              strokeWidth: strokeWidth,
+              shadow: false,
+            )
+          : null,
+      child: ClipPath(
+        clipper: _ShapePathClipper(path),
+        child: bleed
+            ? _content(fg, EdgeInsets.zero)
+            : Stack(
+                children: [
+                  Positioned.fromRect(
+                    rect: contentRect,
+                    child: _content(fg, const EdgeInsets.all(4)),
+                  ),
+                ],
+              ),
+      ),
+    );
+
+    final hitTested = PathHitTest(path: path, child: body);
+    if (onTap == null && onLongPress == null) return hitTested;
+    return PathHitTest(
+      path: path,
+      child: _Pressable(onTap: onTap, onLongPress: onLongPress, child: body),
+    );
   }
 
   Widget _content(
@@ -424,4 +538,60 @@ class _ScreenClipper extends CustomClipper<Path> {
 
   @override
   bool shouldReclip(_ScreenClipper old) => old.side != side;
+}
+
+class _IrregularTilePainter extends CustomPainter {
+  final Path path;
+  final Path? strokePath;
+  final Color? fill;
+  final Color? stroke;
+  final double strokeWidth;
+  final bool shadow;
+
+  const _IrregularTilePainter({
+    required this.path,
+    this.strokePath,
+    this.fill,
+    this.stroke,
+    required this.strokeWidth,
+    required this.shadow,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (shadow && fill != null) {
+      canvas.drawShadow(path, Colors.black.withValues(alpha: 0.45), 4, false);
+    }
+    if (fill != null) {
+      canvas.drawPath(path, Paint()..color = fill!);
+    }
+    if (stroke != null && strokeWidth > 0) {
+      canvas.drawPath(
+        strokePath ?? path,
+        Paint()
+          ..color = stroke!
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = strokeWidth
+          ..strokeJoin = StrokeJoin.round,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _IrregularTilePainter old) =>
+      old.fill != fill ||
+      old.stroke != stroke ||
+      old.strokeWidth != strokeWidth ||
+      old.shadow != shadow;
+}
+
+class _ShapePathClipper extends CustomClipper<Path> {
+  final Path path;
+  const _ShapePathClipper(this.path);
+
+  @override
+  Path getClip(Size size) => path;
+
+  @override
+  bool shouldReclip(covariant _ShapePathClipper oldClipper) => true;
 }
