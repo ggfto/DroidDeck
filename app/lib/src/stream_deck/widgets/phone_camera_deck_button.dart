@@ -112,6 +112,12 @@ class _PhoneCameraDeckButtonState extends State<PhoneCameraDeckButton> {
   }
 
   Future<void> _start() async {
+    if (kIsWeb && _transport.isInsecureBrowserContext) {
+      if (mounted) {
+        setState(() => _error = tr('No navegador, a câmera exige HTTPS ou o app Android.'));
+      }
+      return;
+    }
     try {
       final cameras = await availableCameras();
       if (cameras.isEmpty) throw Exception('no camera');
@@ -166,6 +172,16 @@ class _PhoneCameraDeckButtonState extends State<PhoneCameraDeckButton> {
       } catch (_) {
         _streamingNative = false;
       }
+    }
+
+    // Stream contínuo no navegador via <canvas> -> JPEG + WebSocket binário (~25-30 FPS).
+    if (kIsWeb) {
+      _fallbackTimer?.cancel();
+      _fallbackTimer = Timer.periodic(
+        const Duration(milliseconds: 33),
+        (_) => _shootWebFrame(camDesc),
+      );
+      return;
     }
 
     // Fallback para plataformas sem startImageStream nativo.
@@ -310,10 +326,52 @@ class _PhoneCameraDeckButtonState extends State<PhoneCameraDeckButton> {
         _ => 0,
       };
 
+  /// Stream contínuo no navegador: lê o `<video>` via `<canvas>` em JPEG e envia no WebSocket.
+  Future<void> _shootWebFrame(CameraDescription camDesc) async {
+    if (!_on || _busy || _privacy) return;
+    _busy = true;
+    try {
+      final jpeg = await _transport.captureWebVideoFrame(maxWidth: 1280, quality: 0.68);
+      if (jpeg == null || jpeg.isEmpty || !_on || _privacy) return;
+
+      if (!_transport.isConnected) {
+        await _transport.connect(_client.webcamWsUri(), apiKey: _client.apiKey);
+      }
+
+      if (_transport.isConnected) {
+        final isFront = camDesc.lensDirection == CameraLensDirection.front;
+        final packet = Uint8List(4 + jpeg.length);
+        packet[0] = 0x44; // 'D'
+        packet[1] = 0x44; // 'D'
+        packet[2] = 0x57; // 'W'
+        packet[3] = isFront ? 0x10 : 0x00;
+        packet.setRange(4, packet.length, jpeg);
+        _transport.sendFrame(packet);
+      } else {
+        await _client.postBytes('/api/webcam/frame', jpeg);
+      }
+
+      _framesSent++;
+      final nowMs = DateTime.now().millisecondsSinceEpoch;
+      final elapsed = nowMs - _fpsWindowStartMs;
+      if (elapsed >= 1000) {
+        final nextFps = (_framesSent * 1000 / elapsed).round();
+        _framesSent = 0;
+        _fpsWindowStartMs = nowMs;
+        if (mounted && nextFps != _fps) {
+          setState(() => _fps = nextFps);
+        }
+      }
+    } catch (_) {
+    } finally {
+      _busy = false;
+    }
+  }
+
   /// Fallback quando startImageStream nativo não está disponível.
   Future<void> _shootFallback() async {
     final controller = _cam;
-    if (controller == null || _busy || !controller.value.isInitialized) return;
+    if (controller == null || _busy || _privacy || !controller.value.isInitialized) return;
     _busy = true;
     try {
       final shot = await controller.takePicture();

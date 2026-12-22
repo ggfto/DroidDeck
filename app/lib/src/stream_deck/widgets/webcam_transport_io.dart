@@ -10,6 +10,16 @@ class _IoWebcamTransport implements WebcamTransport {
   bool get isConnected => _ws != null && _ws!.readyState == WebSocket.open;
 
   @override
+  bool get isInsecureBrowserContext => false;
+
+  @override
+  Future<Uint8List?> captureWebVideoFrame({
+    int maxWidth = 1280,
+    double quality = 0.7,
+  }) async =>
+      null;
+
+  @override
   Future<bool> connect(Uri wsUri, {String? apiKey}) async {
     await close();
     try {
