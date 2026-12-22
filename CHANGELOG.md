@@ -1,3 +1,10 @@
+# [1.19.0](https://github.com/ggfto/DroidDeck/compare/v1.18.1...v1.19.0) (2026-12-22)
+
+
+### Features
+
+* **ui:** exibir versão do app e do PC nas Configurações e na bandeja ([7c3ef34](https://github.com/ggfto/DroidDeck/commit/7c3ef3412f93472fc85726c03edabfb64f9ee1ae))
+
 ## [1.18.1](https://github.com/ggfto/DroidDeck/compare/v1.18.0...v1.18.1) (2026-12-22)
 
 
