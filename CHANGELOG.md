@@ -1,3 +1,19 @@
+# [1.17.0](https://github.com/ggfto/DroidDeck/compare/v1.16.1...v1.17.0) (2026-12-22)
+
+
+### Bug Fixes
+
+* **ci:** auto-detectar versão do Visual Studio ao compilar DLLs nativas da câmera ([7e8f3c1](https://github.com/ggfto/DroidDeck/commit/7e8f3c198015992283f7edab4b6baffa7456344f))
+* **ci:** roda targets .NET 10 em sequência e folga lease do PluginHoldTests ([bcc13a8](https://github.com/ggfto/DroidDeck/commit/bcc13a8ed127111e87c5571692dca18fe4a56342))
+* **tests:** evita race do reconciler em PluginManagerTests e remove warnings xUnit2029 ([29cbbb3](https://github.com/ggfto/DroidDeck/commit/29cbbb3d9a4a768bb53a1a7750ea82ece85f17f8))
+
+
+### Features
+
+* **deck:** deformar botões grandes em memória ao arrastar outro botão sobre um quadrante ([df00f56](https://github.com/ggfto/DroidDeck/commit/df00f564174633362b8ad5d7bb742f2550c79cf6))
+* migra backend para .NET 10 multi-SO e adiciona relógio/calendário, trackpad, ditado e webcam ([895a2c9](https://github.com/ggfto/DroidDeck/commit/895a2c9a95040831340de81283940828d06bfe39))
+* **webcam:** câmera virtual nativa no Windows, streaming rápido e filtro de privacidade ([4cc91ad](https://github.com/ggfto/DroidDeck/commit/4cc91ad58de6ea6fff7e04ffde1196e501e59938))
+
 ## [1.16.1](https://github.com/ggfto/DroidDeck/compare/v1.16.0...v1.16.1) (2026-12-17)
 
 
