@@ -40,6 +40,7 @@ namespace DroidDeck.Services
         public const string Claude = "claude";
         public const string Codex = "codex";
         public const string Opencode = "opencode";
+        public const string Agy = "agy";
         public const string LiteLlm = "litellm";
         public const string FreeLlmApi = "freellmapi";
 
@@ -58,6 +59,7 @@ namespace DroidDeck.Services
         private L.Text? _claudeError;
         private readonly LogScanner _claudeLogs = new(ParseClaudeLine, "\"usage\"");
         private readonly LogScanner _codexLogs = new(ParseCodexLine, "\"token_count\"");
+        private readonly LogScanner _agyLogs = new(ParseAgyLine, "\"PLANNER_RESPONSE\"", "transcript.jsonl");
 
         public AiUsageService(IHttpClientFactory http) => _http = http;
 
@@ -90,6 +92,12 @@ namespace DroidDeck.Services
                 ? d
                 : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".codex");
 
+        /// <summary>Pasta do agy CLI (Google Antigravity): AGY_HOME ou ~/.gemini/antigravity-cli.</summary>
+        public static string AgyDir =>
+            Environment.GetEnvironmentVariable("AGY_HOME") is { Length: > 0 } d
+                ? d
+                : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".gemini", "antigravity-cli");
+
         /// <summary>
         /// Banco do OpenCode: OPENCODE_DB manda no arquivo; senão XDG_DATA_HOME/opencode, com o
         /// padrão ~/.local/share nas duas pontas (inclusive no Windows).
@@ -113,6 +121,8 @@ namespace DroidDeck.Services
         {
             if (provider == Opencode)
                 throw new LocalizedException("O OpenCode não tem limites de plano; mostre os tokens.");
+            if (provider == Agy)
+                throw new LocalizedException("O agy CLI não tem limites de plano; mostre os tokens.");
             // LiteLLM/FreeLLMAPI não passam por aqui: o InfoService consulta o gateway direto.
             if (provider == LiteLlm)
                 throw new LocalizedException("O LiteLLM mostra o orçamento do gateway.");
@@ -392,9 +402,12 @@ namespace DroidDeck.Services
             return await Task.Run(() =>
             {
                 if (provider == Opencode) return Sum(OpencodeEntries(), DateTimeOffset.Now);
-                var entries = provider == Codex
-                    ? _codexLogs.Entries(Path.Combine(CodexDir, "sessions"))
-                    : _claudeLogs.Entries(Path.Combine(ClaudeDir, "projects"));
+                var entries = provider switch
+                {
+                    Codex => _codexLogs.Entries(Path.Combine(CodexDir, "sessions")),
+                    Agy => _agyLogs.Entries(Path.Combine(AgyDir, "brain")),
+                    _ => _claudeLogs.Entries(Path.Combine(ClaudeDir, "projects")),
+                };
                 return Sum(entries, DateTimeOffset.Now);
             });
         }
@@ -409,7 +422,7 @@ namespace DroidDeck.Services
         /// </summary>
         public static List<string> ProvidersOf(string? providers, string? provider)
         {
-            string[] known = { Claude, Codex, Opencode, LiteLlm, FreeLlmApi };
+            string[] known = { Claude, Codex, Opencode, Agy, LiteLlm, FreeLlmApi };
             var list = new List<string>();
             foreach (var p in (providers ?? "").Split(','))
             {
@@ -428,7 +441,7 @@ namespace DroidDeck.Services
         /// próprio parâmetro (litellm_show), não o "show" dos demais.</summary>
         private static string ModeOf(string provider, string show, string liteLlmShow = "") =>
             provider == LiteLlm ? LiteLlmMode(liteLlmShow)
-            : provider == Opencode || show == "tokens" ? "tokens"
+            : provider is Opencode or Agy || show == "tokens" ? "tokens"
             : "plan";
 
         /// <summary>LiteLLM: "usage" (padrão, e valor de perfis antigos/inválidos) mostra só
@@ -485,7 +498,7 @@ namespace DroidDeck.Services
                 }
                 return new AiSection(provider, ModeOf(provider, show, liteLlmShow), rows);
             }
-            if (show == "tokens" || provider == Opencode)
+            if (show == "tokens" || provider is Opencode or Agy)
             {
                 var t = await TokensAsync(provider);
                 return new AiSection(provider, "tokens", new List<InfoService.InfoRow>
@@ -683,6 +696,32 @@ namespace DroidDeck.Services
         }
 
         /// <summary>
+        /// Turno PLANNER_RESPONSE no transcript.jsonl do agy CLI (Google Antigravity):
+        /// step_index evita contar duas vezes, created_at dá a data e soma entrada, saída,
+        /// cache e thinking quando presentes.
+        /// </summary>
+        public static Entry? ParseAgyLine(string line)
+        {
+            using var doc = JsonDocument.Parse(line);
+            var root = doc.RootElement;
+            if (!root.TryGetProperty("type", out var type) || type.GetString() != "PLANNER_RESPONSE") return null;
+            if (!root.TryGetProperty("created_at", out var ts) || !DateTimeOffset.TryParse(ts.GetString(),
+                    CultureInfo.InvariantCulture, DateTimeStyles.None, out var at)) return null;
+            long Num(string k) => root.TryGetProperty(k, out var v) && v.TryGetInt64(out var n) ? n : 0;
+            var tokens = Num("input_tokens") + Num("output_tokens")
+                + Num("cache_read_tokens") + Num("cache_creation_tokens") + Num("thinking_tokens");
+            string? id = null;
+            if (root.TryGetProperty("step_index", out var si))
+            {
+                if (si.ValueKind == JsonValueKind.Number && si.TryGetInt64(out var n))
+                    id = n.ToString(CultureInfo.InvariantCulture);
+                else if (si.ValueKind == JsonValueKind.String)
+                    id = si.GetString();
+            }
+            return new Entry(at, tokens, id);
+        }
+
+        /// <summary>
         /// Lê os .jsonl recentes de uma pasta aos poucos: guarda até onde leu cada arquivo e só
         /// processa o que foi acrescentado. Linhas sem o marcador nem são interpretadas.
         /// </summary>
@@ -690,6 +729,7 @@ namespace DroidDeck.Services
         {
             private readonly Func<string, Entry?> _parse;
             private readonly string _marker;
+            private readonly string _filePattern;
             private readonly object _gate = new();
             private readonly Dictionary<string, FileState> _files = new(StringComparer.OrdinalIgnoreCase);
 
@@ -700,10 +740,11 @@ namespace DroidDeck.Services
                 public readonly HashSet<string> Ids = new();
             }
 
-            public LogScanner(Func<string, Entry?> parse, string marker)
+            public LogScanner(Func<string, Entry?> parse, string marker, string filePattern = "*.jsonl")
             {
                 _parse = parse;
                 _marker = marker;
+                _filePattern = filePattern;
             }
 
             public List<Entry> Entries(string dir)
@@ -734,7 +775,7 @@ namespace DroidDeck.Services
                 if (!Directory.Exists(dir)) return;
                 var since = DateTime.UtcNow - Keep;
                 var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-                foreach (var path in Directory.EnumerateFiles(dir, "*.jsonl", SearchOption.AllDirectories))
+                foreach (var path in Directory.EnumerateFiles(dir, _filePattern, SearchOption.AllDirectories))
                 {
                     FileInfo fi;
                     try { fi = new FileInfo(path); }

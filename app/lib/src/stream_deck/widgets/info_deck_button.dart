@@ -1039,8 +1039,8 @@ class _InfoDeckButtonState extends State<InfoDeckButton> {
   Widget _buildAiUsage(List<Map> rows) {
     final provider = aiProviderName(_params['provider']);
     final title = _label ?? provider;
-    // OpenCode é sempre tokens (não tem janela de plano), mesmo em perfil antigo com show=plan.
-    if (_params['show'] == 'tokens' || _params['provider'] == 'opencode') {
+    // OpenCode e agy são sempre tokens (não têm janela de plano), mesmo em perfil antigo com show=plan.
+    if (_params['show'] == 'tokens' || _params['provider'] == 'opencode' || _params['provider'] == 'agy') {
       int count(String key) =>
           (rows.firstWhere((r) => r['key'] == key, orElse: () => const {})['count'] as num?)
               ?.toInt() ??
@@ -1690,6 +1690,7 @@ Color aiProviderColor(String provider) => switch (provider) {
       'claude' => const Color(0xFFD97757),
       'codex' => const Color(0xFF10A37F),
       'opencode' => const Color(0xFF7C8DA6),
+      'agy' => const Color(0xFF4285F4),
       _ => Colors.grey,
     };
 
@@ -1697,6 +1698,7 @@ IconData aiProviderIcon(String provider) => switch (provider) {
       'claude' => Icons.auto_awesome,
       'codex' => Icons.code,
       'opencode' => Icons.terminal,
+      'agy' => Icons.rocket_launch,
       _ => Icons.smart_toy,
     };
 
@@ -1704,6 +1706,7 @@ IconData aiProviderIcon(String provider) => switch (provider) {
 String aiProviderName(String? provider) => switch (provider) {
       'codex' => 'Codex',
       'opencode' => 'OpenCode',
+      'agy' => 'agy',
       'litellm' => 'LiteLLM',
       'freellmapi' => 'FreeLLMAPI',
       _ => 'Claude',

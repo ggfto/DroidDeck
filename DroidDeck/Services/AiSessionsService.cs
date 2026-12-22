@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -42,9 +43,10 @@ namespace DroidDeck.Services
             {
                 var only = provider?.Trim().ToLowerInvariant();
                 var all = new List<AiSession>();
-                if (only is not ("codex" or "opencode")) all.AddRange(Safe(ClaudeSessions));
-                if (only is not ("claude" or "opencode")) all.AddRange(Safe(CodexSessions));
-                if (only is not ("claude" or "codex")) all.AddRange(Safe(OpencodeSessions));
+                if (only is null or "" or AiUsageService.Claude) all.AddRange(Safe(ClaudeSessions));
+                if (only is null or "" or AiUsageService.Codex) all.AddRange(Safe(CodexSessions));
+                if (only is null or "" or AiUsageService.Opencode) all.AddRange(Safe(OpencodeSessions));
+                if (only is null or "" or AiUsageService.Agy) all.AddRange(Safe(AgySessions));
                 return all.OrderByDescending(s => s.Updated).Take(MaxSessions).ToList();
             });
         }
@@ -334,6 +336,170 @@ namespace DroidDeck.Services
             {
                 return text.StartsWith("{") || text.StartsWith("\"") ? null : text;
             }
+        }
+
+        // ---- agy CLI (Google Antigravity): conversation_summaries.db + brain/*/transcript.jsonl ----
+
+        private static List<AiSession> AgySessions()
+        {
+            var root = AiUsageService.AgyDir;
+            var dbPath = Path.Combine(root, "conversation_summaries.db");
+            if (File.Exists(dbPath))
+                return AgySessionsFromDb(root, dbPath);
+            return AgySessionsFromTranscripts(root);
+        }
+
+        private static List<AiSession> AgySessionsFromDb(string root, string dbPath)
+        {
+            var cutoff = DateTimeOffset.UtcNow.Subtract(Keep);
+            var sessions = new List<AiSession>();
+            using var con = new SqliteConnection($"Data Source={dbPath};Mode=ReadOnly;Pooling=False");
+            con.Open();
+            using (var pragma = con.CreateCommand())
+            {
+                pragma.CommandText = "PRAGMA query_only = ON";
+                pragma.ExecuteNonQuery();
+            }
+            using var cmd = con.CreateCommand();
+            cmd.CommandText = "SELECT conversation_id, title, preview, last_modified_time, "
+                + "workspace_uris, status, not_fully_idle FROM conversation_summaries "
+                + "WHERE (parent_conversation_id IS NULL OR parent_conversation_id = '') "
+                + "AND COALESCE(killed, 0) = 0 "
+                + "ORDER BY last_modified_time DESC LIMIT 12";
+            using var reader = cmd.ExecuteReader();
+            while (reader.Read())
+            {
+                if (reader.IsDBNull(0)) continue;
+                var id = reader.GetString(0);
+                if (string.IsNullOrWhiteSpace(id)) continue;
+                var titleRaw = reader.IsDBNull(1) ? null : reader.GetString(1);
+                var preview = reader.IsDBNull(2) ? null : reader.GetString(2);
+                var modifiedRaw = reader.IsDBNull(3) ? null : reader.GetString(3);
+                var workspaceUris = reader.IsDBNull(4) ? null : reader.GetString(4);
+                var status = reader.IsDBNull(5) ? null : reader.GetString(5);
+                var notFullyIdle = !reader.IsDBNull(6) && reader.GetInt64(6) != 0;
+
+                if (!DateTimeOffset.TryParse(modifiedRaw, CultureInfo.InvariantCulture,
+                        DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var updated))
+                    continue;
+                if (updated < cutoff) continue;
+
+                var cwd = ParseAgyWorkspaceUri(workspaceUris);
+                var transcriptPath = Path.Combine(root, "brain", id, ".system_generated", "logs", "transcript.jsonl");
+                var (tokens, model) = ReadAgyTranscriptStats(transcriptPath);
+                var title = PickAgyTitle(titleRaw, preview, cwd, id);
+                var active = string.Equals(status, "CASCADE_RUN_STATUS_RUNNING", StringComparison.OrdinalIgnoreCase)
+                    || notFullyIdle
+                    || IsRecent(updated);
+
+                sessions.Add(new AiSession(AiUsageService.Agy, id, title, model, tokens, updated, cwd, active));
+            }
+            return sessions;
+        }
+
+        private static List<AiSession> AgySessionsFromTranscripts(string root)
+        {
+            var brain = Path.Combine(root, "brain");
+            if (!Directory.Exists(brain)) return new List<AiSession>();
+            var cutoff = DateTime.UtcNow - Keep;
+            var files = new List<(string id, FileInfo file)>();
+            try
+            {
+                foreach (var dir in Directory.EnumerateDirectories(brain))
+                {
+                    var path = Path.Combine(dir, ".system_generated", "logs", "transcript.jsonl");
+                    if (!File.Exists(path)) continue;
+                    FileInfo fi;
+                    try { fi = new FileInfo(path); }
+                    catch { continue; }
+                    if (fi.LastWriteTimeUtc >= cutoff) files.Add((Path.GetFileName(dir), fi));
+                }
+            }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+
+            var sessions = new List<AiSession>();
+            foreach (var (id, fi) in files.OrderByDescending(f => f.file.LastWriteTimeUtc).Take(MaxSessions))
+            {
+                var (tokens, model) = ReadAgyTranscriptStats(fi.FullName);
+                var updated = new DateTimeOffset(fi.LastWriteTimeUtc, TimeSpan.Zero);
+                sessions.Add(new AiSession(AiUsageService.Agy, id, ShortId(id), model, tokens,
+                    updated, null, IsRecent(updated)));
+            }
+            return sessions;
+        }
+
+        private static (long Tokens, string? Model) ReadAgyTranscriptStats(string transcriptPath)
+        {
+            if (!File.Exists(transcriptPath)) return (0, null);
+            long tokens = 0;
+            string? model = null;
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            try
+            {
+                foreach (var line in ReadLines(transcriptPath))
+                {
+                    if (!line.Contains("\"PLANNER_RESPONSE\"")) continue;
+                    if (line.Contains("\"model\"")) model = ExtractAgyModel(line) ?? model;
+                    AiUsageService.Entry? entry;
+                    try { entry = AiUsageService.ParseAgyLine(line); }
+                    catch (Exception ex) when (ex is JsonException or FormatException or InvalidOperationException) { continue; }
+                    if (entry == null) continue;
+                    if (entry.Id != null && !seen.Add(entry.Id)) continue;
+                    tokens += entry.Tokens;
+                }
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+            return (tokens, model);
+        }
+
+        /// <summary>Primeiro workspace em workspace_uris do agy CLI (ex.: ["file:///G:/ggfto/AnyDeck"]).</summary>
+        public static string? ParseAgyWorkspaceUri(string? json)
+        {
+            if (string.IsNullOrWhiteSpace(json)) return null;
+            try
+            {
+                using var doc = JsonDocument.Parse(json);
+                if (doc.RootElement.ValueKind != JsonValueKind.Array) return null;
+                foreach (var item in doc.RootElement.EnumerateArray())
+                {
+                    if (item.ValueKind != JsonValueKind.String) continue;
+                    var raw = item.GetString();
+                    if (string.IsNullOrWhiteSpace(raw)) continue;
+                    if (Uri.TryCreate(raw, UriKind.Absolute, out var uri) && uri.IsFile)
+                        return uri.LocalPath;
+                    return raw;
+                }
+            }
+            catch (Exception ex) when (ex is JsonException or FormatException or InvalidOperationException) { }
+            return null;
+        }
+
+        /// <summary>Campo "model" de uma linha PLANNER_RESPONSE do transcript.jsonl do agy CLI.</summary>
+        public static string? ExtractAgyModel(string? line)
+        {
+            if (string.IsNullOrWhiteSpace(line)) return null;
+            try
+            {
+                using var doc = JsonDocument.Parse(line);
+                var root = doc.RootElement;
+                if (root.TryGetProperty("model", out var m) && m.ValueKind == JsonValueKind.String
+                    && m.GetString() is { Length: > 0 } model)
+                    return model;
+            }
+            catch (Exception ex) when (ex is JsonException or FormatException or InvalidOperationException) { }
+            return null;
+        }
+
+        private static string PickAgyTitle(string? title, string? preview, string? cwd, string id)
+        {
+            if (!string.IsNullOrWhiteSpace(title)) return title.Trim();
+            if (!string.IsNullOrWhiteSpace(preview))
+            {
+                var line = preview.Trim().Split('\n')[0].Trim();
+                if (line.Length > 0) return line.Length > 60 ? line[..60] : line;
+            }
+            return TitleFromCwd(cwd, id);
         }
 
         // ---- Leituras comuns ----

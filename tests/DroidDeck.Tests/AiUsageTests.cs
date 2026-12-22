@@ -316,6 +316,62 @@ namespace DroidDeck.Tests
         }
 
         [Fact]
+        public void Agy_ParseLine_SomaTokensEDesduplicaPorStepIndex()
+        {
+            var e = AiUsageService.ParseAgyLine("""
+                {"step_index":5,"type":"PLANNER_RESPONSE","created_at":"2026-12-21T19:49:28Z","model":"gemini-4-neon-high","input_tokens":2968,"cache_read_tokens":19234,"output_tokens":378}
+                """);
+            Assert.NotNull(e);
+            Assert.Equal(2968 + 19234 + 378, e!.Tokens);
+            Assert.Equal("5", e.Id);
+            Assert.Equal(new DateTimeOffset(2026, 12, 21, 19, 49, 28, TimeSpan.Zero), e.At);
+            Assert.Null(AiUsageService.ParseAgyLine("""{"step_index":1,"type":"USER_INPUT","created_at":"2026-12-21T19:49:28Z"}"""));
+        }
+
+        [Fact]
+        public async Task Agy_Tokens_LeTranscriptEIgnoraTranscriptFull()
+        {
+            var dir = Path.Combine(Path.GetTempPath(), "dd-agy-" + Guid.NewGuid().ToString("N"));
+            var logs = Path.Combine(dir, "brain", "conv-1", ".system_generated", "logs");
+            Directory.CreateDirectory(logs);
+            var old = Environment.GetEnvironmentVariable("AGY_HOME");
+            try
+            {
+                var now = DateTimeOffset.Now;
+                string Line(int step, DateTimeOffset at, int input, int output) =>
+                    "{\"step_index\":" + step + ",\"type\":\"PLANNER_RESPONSE\",\"created_at\":\""
+                    + at.ToString("O") + "\",\"model\":\"gemini-4-neon-high\",\"input_tokens\":" + input
+                    + ",\"output_tokens\":" + output + ",\"cache_read_tokens\":100}";
+                File.WriteAllText(Path.Combine(logs, "transcript.jsonl"),
+                    Line(1, now, 200, 50) + "\n" +
+                    Line(1, now, 200, 50) + "\n" + // duplicado: mesmo step_index
+                    Line(2, now.AddDays(-2), 400, 100) + "\n");
+                // transcript_full.jsonl tem os mesmos turnos: NÃO pode ser somado de novo.
+                File.WriteAllText(Path.Combine(logs, "transcript_full.jsonl"),
+                    Line(1, now, 9000, 9000) + "\n");
+
+                Environment.SetEnvironmentVariable("AGY_HOME", dir);
+                var ai = new AiUsageService(new FakeFactory(new FakeHandler()));
+                var tokens = await ai.TokensAsync(AiUsageService.Agy);
+                Assert.Equal(350, tokens.Today);
+                Assert.Equal(350 + 600, tokens.Week);
+            }
+            finally
+            {
+                Environment.SetEnvironmentVariable("AGY_HOME", old);
+                Directory.Delete(dir, true);
+            }
+        }
+
+        [Fact]
+        public async Task Agy_Plano_ExplicaQueNaoTemLimites()
+        {
+            var ai = new AiUsageService(new FakeFactory(new FakeHandler()));
+            var ex = await Assert.ThrowsAnyAsync<InvalidOperationException>(() => ai.PlanAsync(AiUsageService.Agy));
+            Assert.Contains("agy", ex.Message);
+        }
+
+        [Fact]
         public void LiteLLM_Orcamento_ComTeto()
         {
             var budget = AiUsageService.ParseLitellmBudget("""
@@ -499,7 +555,9 @@ namespace DroidDeck.Tests
         [Theory]
         [InlineData("claude,codex", "", "claude|codex")]
         [InlineData(" codex , claude ,codex,desconhecido", "", "codex|claude")]
+        [InlineData("opencode,agy", "", "opencode|agy")]
         [InlineData("", "opencode", "opencode")]
+        [InlineData("", "agy", "agy")]
         [InlineData("", "", "claude")]
         [InlineData(",,", "inexistente", "claude")]
         public void ProvidersOf_ListaOSolicitadoSemRepetir(string providers, string provider, string expected)

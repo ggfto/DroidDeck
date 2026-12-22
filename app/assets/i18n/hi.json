@@ -361,5 +361,10 @@
   "Permissão negada ao registrar a câmera virtual.": "वर्चुअल कैमरा पंजीकृत करने की अनुमति अस्वीकृत हुई।",
   "Falha ao registrar a câmera virtual (código {code}).": "वर्चुअल कैमरा पंजीकृत करने में विफल (कोड {code})।",
   "O registro da câmera virtual não foi concluído.": "वर्चुअल कैमरा का पंजीकरण पूरा नहीं हुआ।",
-  "Falha ao iniciar a câmera virtual Media Foundation.": "Media Foundation वर्चुअल कैमरा शुरू करने में विफल।"
+  "Falha ao iniciar a câmera virtual Media Foundation.": "Media Foundation वर्चुअल कैमरा शुरू करने में विफल।",
+  "No navegador, a câmera exige HTTPS ou o app Android.": "ब्राउज़र में कैमरे के लिए HTTPS या Android ऐप आवश्यक है।",
+  "Uso de IA (Claude, Codex, OpenCode, agy, LiteLLM, FreeLLMAPI)": "AI उपयोग (Claude, Codex, OpenCode, agy, LiteLLM, FreeLLMAPI)",
+  "O agy CLI não tem limites de plano; mostre os tokens.": "agy CLI में प्लान सीमा नहीं है; टोकन दिखाएँ।",
+  "Sessões recentes do Claude Code, Codex, OpenCode e agy neste PC (modelo, tokens e última atividade).": "इस PC पर हालिया Claude Code, Codex, OpenCode और agy सत्र (मॉडल, टोकन और अंतिम गतिविधि)।",
+  "Cada ferramenta mostra do seu jeito: OpenCode e agy só tokens e o LiteLLM o gasto em dólar, no modo escolhido abaixo.": "प्रत्येक टूल अपने तरीके से दिखाता है: OpenCode और agy केवल टोकन, और LiteLLM डॉलर खर्च, नीचे चुने गए मोड में।"
 }

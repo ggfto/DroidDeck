@@ -97,9 +97,11 @@ namespace DroidDeck.Tests
             public string ClaudeDir { get; }
             public string CodexDir { get; }
             public string OpencodeDb { get; }
+            public string AgyDir { get; }
             private readonly string? _oldClaude;
             private readonly string? _oldCodex;
             private readonly string? _oldDb;
+            private readonly string? _oldAgy;
 
             public TempDirs()
             {
@@ -107,14 +109,18 @@ namespace DroidDeck.Tests
                 ClaudeDir = Path.Combine(Root, "claude");
                 CodexDir = Path.Combine(Root, "codex");
                 OpencodeDb = Path.Combine(Root, "opencode.db");
+                AgyDir = Path.Combine(Root, "agy");
                 Directory.CreateDirectory(ClaudeDir);
                 Directory.CreateDirectory(CodexDir);
+                Directory.CreateDirectory(AgyDir);
                 _oldClaude = Environment.GetEnvironmentVariable("CLAUDE_CONFIG_DIR");
                 _oldCodex = Environment.GetEnvironmentVariable("CODEX_HOME");
                 _oldDb = Environment.GetEnvironmentVariable("OPENCODE_DB");
+                _oldAgy = Environment.GetEnvironmentVariable("AGY_HOME");
                 Environment.SetEnvironmentVariable("CLAUDE_CONFIG_DIR", ClaudeDir);
                 Environment.SetEnvironmentVariable("CODEX_HOME", CodexDir);
                 Environment.SetEnvironmentVariable("OPENCODE_DB", OpencodeDb);
+                Environment.SetEnvironmentVariable("AGY_HOME", AgyDir);
             }
 
             public void Dispose()
@@ -122,6 +128,7 @@ namespace DroidDeck.Tests
                 Environment.SetEnvironmentVariable("CLAUDE_CONFIG_DIR", _oldClaude);
                 Environment.SetEnvironmentVariable("CODEX_HOME", _oldCodex);
                 Environment.SetEnvironmentVariable("OPENCODE_DB", _oldDb);
+                Environment.SetEnvironmentVariable("AGY_HOME", _oldAgy);
                 try { Directory.Delete(Root, true); } catch { }
             }
         }
@@ -413,6 +420,71 @@ namespace DroidDeck.Tests
         {
             using var _ = new TempDirs();
             Assert.Empty(await new AiSessionsService().SessionsAsync());
+        }
+
+        [Fact]
+        public void ParseAgyWorkspaceUri_DecodificaFileUri()
+        {
+            var path = AiSessionsService.ParseAgyWorkspaceUri("""["file:///G:/ggfto/AnyDeck"]""");
+            Assert.NotNull(path);
+            Assert.EndsWith("AnyDeck", path!);
+            Assert.Null(AiSessionsService.ParseAgyWorkspaceUri("[]"));
+            Assert.Null(AiSessionsService.ParseAgyWorkspaceUri(null));
+        }
+
+        [Fact]
+        public async Task Agy_SessoesDoDb_LeTituloModeloTokensEFiltraSubagentes()
+        {
+            using var dirs = new TempDirs();
+            var dbPath = Path.Combine(dirs.AgyDir, "conversation_summaries.db");
+            var now = DateTimeOffset.UtcNow;
+            using (var con = new SqliteConnection($"Data Source={dbPath};Pooling=False"))
+            {
+                con.Open();
+                using var create = con.CreateCommand();
+                create.CommandText = "CREATE TABLE conversation_summaries("
+                    + "conversation_id TEXT, title TEXT, preview TEXT, last_modified_time TEXT, "
+                    + "workspace_uris TEXT, status TEXT, not_fully_idle INTEGER, killed INTEGER, parent_conversation_id TEXT)";
+                create.ExecuteNonQuery();
+
+                void Insert(string id, string title, string status, int notIdle, int killed, string parent, DateTimeOffset at)
+                {
+                    using var ins = con.CreateCommand();
+                    ins.CommandText = "INSERT INTO conversation_summaries VALUES($id,$t,'prev',$at,'[\"file:///G:/ggfto/AnyDeck\"]',$st,$ni,$k,$p)";
+                    ins.Parameters.AddWithValue("$id", id);
+                    ins.Parameters.AddWithValue("$t", title);
+                    ins.Parameters.AddWithValue("$at", at.ToString("O"));
+                    ins.Parameters.AddWithValue("$st", status);
+                    ins.Parameters.AddWithValue("$ni", notIdle);
+                    ins.Parameters.AddWithValue("$k", killed);
+                    ins.Parameters.AddWithValue("$p", parent);
+                    ins.ExecuteNonQuery();
+                }
+
+                Insert("conv-ativa", "DroidDeck Webcam", "CASCADE_RUN_STATUS_RUNNING", 1, 0, "", now.AddHours(-1));
+                Insert("conv-idle", "Conversa parada", "CASCADE_RUN_STATUS_IDLE", 0, 0, "", now.AddHours(-2));
+                Insert("conv-sub", "Subagente", "CASCADE_RUN_STATUS_RUNNING", 1, 0, "conv-ativa", now);
+                Insert("conv-killed", "Morta", "CASCADE_RUN_STATUS_IDLE", 0, 1, "", now);
+            }
+
+            var logs = Path.Combine(dirs.AgyDir, "brain", "conv-ativa", ".system_generated", "logs");
+            Directory.CreateDirectory(logs);
+            File.WriteAllText(Path.Combine(logs, "transcript.jsonl"),
+                "{\"step_index\":1,\"type\":\"PLANNER_RESPONSE\",\"created_at\":\"" + now.ToString("O")
+                + "\",\"model\":\"gemini-4-neon-high\",\"input_tokens\":500,\"cache_read_tokens\":1000,\"output_tokens\":200}\n");
+
+            var sessions = await new AiSessionsService().SessionsAsync("agy");
+            Assert.Equal(2, sessions.Count);
+            var active = sessions.Single(s => s.Id == "conv-ativa");
+            Assert.Equal(AiUsageService.Agy, active.Provider);
+            Assert.Equal("DroidDeck Webcam", active.Title);
+            Assert.Equal("gemini-4-neon-high", active.Model);
+            Assert.Equal(1700, active.Tokens);
+            Assert.True(active.Active);
+
+            var idle = sessions.Single(s => s.Id == "conv-idle");
+            Assert.False(idle.Active);
+            Assert.Equal(0, idle.Tokens);
         }
     }
 
