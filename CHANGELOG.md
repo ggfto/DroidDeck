@@ -1,3 +1,16 @@
+# [1.18.0](https://github.com/ggfto/DroidDeck/compare/v1.17.0...v1.18.0) (2026-12-22)
+
+
+### Bug Fixes
+
+* **ai:** suportar permissões e formulários do OpenCode v2.5+ via watcher nativo ([1847a53](https://github.com/ggfto/DroidDeck/commit/1847a53cd5dd074bb16feb70b35993117d916c1a))
+
+
+### Features
+
+* **ai:** integrar agy CLI em sessões, uso de tokens e aprovações PreToolUse ([fdd389a](https://github.com/ggfto/DroidDeck/commit/fdd389a81b184e700b889891ebdaee89e741a5d0))
+* **webcam:** transmitir câmera pelo navegador via WebSocket binário ([ac22968](https://github.com/ggfto/DroidDeck/commit/ac2296898c76ba0d75412b3b524e0127b53d861e))
+
 # [1.17.0](https://github.com/ggfto/DroidDeck/compare/v1.16.1...v1.17.0) (2026-12-22)
 
 
