@@ -8,6 +8,7 @@ import 'key_button.dart';
 import 'obs_button.dart';
 import 'studio_buttons.dart';
 import 'tuya_button.dart';
+import 'webcam_button.dart';
 import 'windows_button.dart';
 
 /// Desenhista de cada tipo de ação. Tipo fora daqui usa o [DefaultButtonRenderer].
@@ -22,6 +23,7 @@ const Map<String, ButtonRenderer> _renderers = {
   'obs': ObsButtonRenderer(),
   'tuya': TuyaButtonRenderer(),
   'windows': WindowsButtonRenderer(),
+  'webcam': WebcamButtonRenderer(),
   'homeassistant': HomeAssistantButtonRenderer(),
   'spotify': SpotifyButtonRenderer(),
   'twitch': LiveButtonRenderer('ReceiveTwitchState', Icons.sensors),

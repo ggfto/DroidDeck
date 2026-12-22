@@ -32,6 +32,22 @@ class DroidDeckClient {
     _dio.options.baseUrl = url;
   }
 
+  String get currentBaseUrl => _dio.options.baseUrl;
+
+  String? get apiKey => _dio.options.headers['X-API-KEY'] as String?;
+
+  /// Monta a URI WebSocket para o stream contínuo da câmera (/api/webcam/ws).
+  Uri webcamWsUri() {
+    final base = Uri.parse(_dio.options.baseUrl);
+    final scheme = base.scheme == 'https' ? 'wss' : 'ws';
+    final key = apiKey;
+    return base.replace(
+      scheme: scheme,
+      path: '/api/webcam/ws',
+      queryParameters: key != null && key.isNotEmpty ? {'access_token': key} : null,
+    );
+  }
+
   /// Define (ou remove) a chave de API enviada em todas as requisições (header X-API-KEY).
   void setApiKey(String? key) {
     if (key == null || key.isEmpty) {

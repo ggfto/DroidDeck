@@ -38,6 +38,7 @@ namespace DroidDeck
             services.AddSingleton<AiSessionsService>();
             services.AddSingleton<WebsiteStatusService>();
             services.AddSingleton<WebcamStreamService>();
+            services.AddHostedSingleton<Lib.Webcam.VirtualCameraManager>();
             services.AddSingleton<AiPermissionBroker>(sp => new AiPermissionBroker(sp.GetRequiredService<IHubContext<DroidDeck.Hubs.DeckHub>>()));
             services.AddHostedSingleton<InfoService>();
             services.AddHostedSingleton<ForegroundWatcher>();
@@ -59,6 +60,7 @@ namespace DroidDeck
             services.AddSingleton<IActionProvider, LaunchAppProvider>();
             services.AddSingleton<IActionProvider, ActivateWindowProvider>();
             services.AddSingleton<IActionProvider, MediaProvider>();
+            services.AddSingleton<IActionProvider, WebcamProvider>();
             services.AddSingleton<IActionProvider, MixerProvider>();
             services.AddSingleton<IActionProvider, MultiProvider>();
             services.AddSingleton<IActionProvider, DiscordProvider>();

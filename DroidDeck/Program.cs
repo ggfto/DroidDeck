@@ -243,6 +243,7 @@ namespace DroidDeck
                         });
 
                         app.UseRouting();
+                        app.UseWebSockets(new WebSocketOptions { KeepAliveInterval = TimeSpan.FromSeconds(20) });
                         app.UseCors("_myAllowSpecificOrigins"); // CORS em qualquer ambiente (web client)
                         app.UseAuthentication();
                         app.UseAuthorization();

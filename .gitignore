@@ -8,6 +8,8 @@
 
 # Build results
 .vs/
+native/build/
+DroidDeck/Platform/Camera/*.dll
 [Dd]ebug/
 [Rr]elease/
 x64/

@@ -96,6 +96,20 @@
     <Copy SourceFiles="@(TrayIconPng)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
   </Target>
 
+  <!-- DLLs nativas da câmera virtual (DirectShow + Media Foundation) vão para Camera\ no Windows. -->
+  <Target Name="CopyCameraDlls" AfterTargets="Build" Condition="$(TargetFramework.Contains('windows')) and Exists('$(ProjectDir)Platform\Camera')">
+    <ItemGroup>
+      <CameraDll Include="Platform\Camera\*.dll" />
+    </ItemGroup>
+    <Copy SourceFiles="@(CameraDll)" DestinationFolder="$(OutDir)Camera\" SkipUnchangedFiles="true" />
+  </Target>
+  <Target Name="PublishCameraDlls" AfterTargets="Publish" Condition="$(TargetFramework.Contains('windows')) and Exists('$(ProjectDir)Platform\Camera')">
+    <ItemGroup>
+      <CameraDllPub Include="Platform\Camera\*.dll" />
+    </ItemGroup>
+    <Copy SourceFiles="@(CameraDllPub)" DestinationFolder="$(PublishDir)Camera\" SkipUnchangedFiles="true" />
+  </Target>
+
   <Target Name="CopyStatic" AfterTargets="Build" Condition="'$(TargetFramework)' != '' and Exists('$(ProjectDir)Static')">
     <ItemGroup>
       <StaticFiles Include="$(ProjectDir)Static\**\*.*" />

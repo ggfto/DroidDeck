@@ -85,6 +85,12 @@ namespace DroidDeck.Lib.Tray
                     Checked = FirewallSetup.RulesExist(),
                     OnClick = AllowFirewall,
                 });
+                items.Add(new TrayMenuItem
+                {
+                    Label = L.Ui("Câmera virtual (DroidDeck Camera)"),
+                    Checked = Webcam.VirtualCameraManager.IsAnyInstalled(),
+                    OnClick = ToggleVirtualCamera,
+                });
             }
 
             items.Add(new TrayMenuItem
@@ -158,6 +164,31 @@ namespace DroidDeck.Lib.Tray
             else
                 _host.ShowNotification("DroidDeck",
                     L.Ui("O firewall não foi alterado. Você pode tentar de novo pelo menu da bandeja."), isWarning: true);
+            RebuildMenu();
+        }
+
+        private void ToggleVirtualCamera()
+        {
+            var mgr = Webcam.VirtualCameraManager.Instance;
+            if (mgr == null) return;
+            if (Webcam.VirtualCameraManager.IsAnyInstalled())
+            {
+                var remove = _host.AskYesNo("DroidDeck",
+                    L.Ui("Remover o dispositivo de câmera virtual \"DroidDeck Camera\" do Windows? O Windows vai pedir permissão de administrador."));
+                if (!remove) return;
+                if (mgr.Uninstall())
+                    _host.ShowNotification("DroidDeck", L.Ui("Câmera virtual removida."));
+                else
+                    _host.ShowNotification("DroidDeck", L.Ui("Não foi possível remover a câmera virtual."), isWarning: true);
+            }
+            else
+            {
+                var (ok, error) = mgr.Install();
+                if (ok)
+                    _host.ShowNotification("DroidDeck", L.Ui("Câmera virtual \"DroidDeck Camera\" pronta para uso."));
+                else
+                    _host.ShowNotification("DroidDeck", error ?? L.Ui("Não foi possível instalar a câmera virtual."), isWarning: true);
+            }
             RebuildMenu();
         }
 
