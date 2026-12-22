@@ -1,3 +1,10 @@
+## [1.18.1](https://github.com/ggfto/DroidDeck/compare/v1.18.0...v1.18.1) (2026-12-22)
+
+
+### Bug Fixes
+
+* **ai:** respeitar --dangerously-skip-permissions no hook PreToolUse do agy ([11180d4](https://github.com/ggfto/DroidDeck/commit/11180d40d1143f6dbbcb47e98c1d39b43435621b))
+
 # [1.18.0](https://github.com/ggfto/DroidDeck/compare/v1.17.0...v1.18.0) (2026-12-22)
 
 
