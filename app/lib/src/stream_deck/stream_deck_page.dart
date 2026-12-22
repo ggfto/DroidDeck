@@ -246,7 +246,7 @@ class _StreamDeckPageState extends State<StreamDeckPage> {
     }
   }
 
-  /// Aprovação de ferramenta de IA pedida no PC: mostra o diálogo e devolve a resposta.
+  /// Aprovação de ferramenta ou pergunta de IA pedida no PC: mostra o diálogo e devolve a resposta.
   Future<void> _showAiPermission(Map<String, dynamic> req) async {
     if (_aiPermissionShowing) return;
     _aiPermissionShowing = true;
@@ -254,35 +254,126 @@ class _StreamDeckPageState extends State<StreamDeckPage> {
     final provider = '${req['provider'] ?? ''}';
     final tool = '${req['tool'] ?? ''}';
     final summary = '${req['summary'] ?? ''}';
+    final rawOptions = req['options'];
+    final options = <({String value, String label})>[];
+    if (rawOptions is List) {
+      for (final item in rawOptions) {
+        if (item is Map) {
+          final v = '${item['value'] ?? ''}'.trim();
+          final l = '${item['label'] ?? v}'.trim();
+          if (v.isNotEmpty) options.add((value: v, label: l.isEmpty ? v : l));
+        }
+      }
+    }
+
+    // Se o pedido for respondido no terminal do PC (ex.: OpenCode), fecha o diálogo sozinho.
+    final signalR = Injector.get<SignalRService>();
+    BuildContext? dialogCtx;
+    var dismissedExternally = false;
+    final stopWatch = effect(() {
+      final stillPending = signalR.aiPermissions.value.any((p) => '${p['id'] ?? ''}' == id);
+      if (!stillPending && dialogCtx != null && !dismissedExternally) {
+        dismissedExternally = true;
+        final ctx = dialogCtx!;
+        dialogCtx = null;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (ctx.mounted) Navigator.of(ctx).pop();
+        });
+      }
+    });
+
     final decision = await showDialog<String>(
       context: context,
       barrierDismissible: false,
-      builder: (context) => AlertDialog(
-        title: Text(tr('Aprovação de IA')),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('$provider · $tool', style: const TextStyle(fontWeight: FontWeight.w600)),
-            const SizedBox(height: 8),
-            Text(summary),
-          ],
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context, 'deny'), child: Text(tr('Negar'))),
-          if (provider == 'opencode')
-            TextButton(
-                onPressed: () => Navigator.pop(context, 'always'), child: Text(tr('Permitir sempre'))),
-          FilledButton(onPressed: () => Navigator.pop(context, 'allow'), child: Text(tr('Permitir'))),
-        ],
-      ),
+      builder: (ctx) {
+        dialogCtx = ctx;
+        return AlertDialog(
+          title: Text(tr('Aprovação de IA')),
+          content: ConstrainedBox(
+            constraints: const BoxConstraints(maxHeight: 360),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text('$provider · $tool', style: const TextStyle(fontWeight: FontWeight.w600)),
+                  const SizedBox(height: 8),
+                  Text(summary),
+                  if (options.isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    for (final opt in options)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 6),
+                        child: FilledButton.tonal(
+                          onPressed: () {
+                            dialogCtx = null;
+                            Navigator.pop(ctx, opt.value);
+                          },
+                          child: Text(opt.label),
+                        ),
+                      ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+          actions: options.isNotEmpty
+              ? [
+                  TextButton(
+                    onPressed: () {
+                      dialogCtx = null;
+                      Navigator.pop(ctx, 'deny');
+                    },
+                    child: Text(tr('Cancelar')),
+                  ),
+                ]
+              : [
+                  TextButton(
+                    onPressed: () {
+                      dialogCtx = null;
+                      Navigator.pop(ctx, 'deny');
+                    },
+                    child: Text(tr('Negar')),
+                  ),
+                  if (provider == 'opencode')
+                    TextButton(
+                      onPressed: () {
+                        dialogCtx = null;
+                        Navigator.pop(ctx, 'always');
+                      },
+                      child: Text(tr('Permitir sempre')),
+                    ),
+                  FilledButton(
+                    onPressed: () {
+                      dialogCtx = null;
+                      Navigator.pop(ctx, 'allow');
+                    },
+                    child: Text(tr('Permitir')),
+                  ),
+                ],
+        );
+      },
     );
+    dialogCtx = null;
+    stopWatch();
     _aiPermissionShowing = false;
-    if (decision == null || id.isEmpty) return;
-    try {
-      await Injector.get<DroidDeckClient>()
-          .postJson('/api/ai-permissions/$id/respond', {'decision': decision});
-    } catch (_) {}
+
+    if (decision != null && id.isNotEmpty && !dismissedExternally) {
+      try {
+        await Injector.get<DroidDeckClient>()
+            .postJson('/api/ai-permissions/$id/respond', {'decision': decision});
+      } catch (_) {}
+    }
+
+    // Se ainda houver outro pedido na fila, abre o próximo.
+    if (mounted) {
+      final remaining = signalR.aiPermissions.value;
+      if (remaining.isNotEmpty && '${remaining.first['id'] ?? ''}' != id) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _showAiPermission(remaining.first);
+        });
+      }
+    }
   }
 
   /// Trata um gesto: abre pasta (open_profile), volta (back) ou executa a ação.

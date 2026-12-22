@@ -32,6 +32,8 @@ namespace DroidDeck.Controllers
             public string Provider { get; set; } = "";
             public string Tool { get; set; } = "";
             public string Summary { get; set; } = "";
+            /// <summary>Quando true e não há cliente conectado no hub, devolve "no_client" em vez de negar.</summary>
+            public bool FallbackOnNoClient { get; set; }
         }
 
         public class RespondRequest
@@ -49,6 +51,8 @@ namespace DroidDeck.Controllers
         public async Task<IActionResult> Ask([FromBody] PermissionRequest? request)
         {
             if (!IsLocalRequest) return OnlyOnPc();
+            if (request?.FallbackOnNoClient == true && !_broker.HasConnectedClients)
+                return Ok(new { decision = "no_client" });
             var decision = await _broker.WaitAsync(
                 request?.Provider ?? "", request?.Tool ?? "", request?.Summary ?? "");
             return Ok(new { decision });
@@ -77,6 +81,7 @@ namespace DroidDeck.Controllers
                 tool = p.Tool,
                 summary = p.Summary,
                 createdAt = p.CreatedAt,
+                options = p.Options?.Select(o => new { value = o.Value, label = o.Label }).ToList(),
             }).ToList(),
         });
 

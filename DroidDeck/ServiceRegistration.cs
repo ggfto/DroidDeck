@@ -40,6 +40,7 @@ namespace DroidDeck
             services.AddSingleton<WebcamStreamService>();
             services.AddHostedSingleton<Lib.Webcam.VirtualCameraManager>();
             services.AddSingleton<AiPermissionBroker>(sp => new AiPermissionBroker(sp.GetRequiredService<IHubContext<DroidDeck.Hubs.DeckHub>>()));
+            services.AddHostedService<OpencodePermissionWatcher>();
             services.AddHostedSingleton<InfoService>();
             services.AddHostedSingleton<ForegroundWatcher>();
             services.AddHostedSingleton<Lib.UsbBridge>();

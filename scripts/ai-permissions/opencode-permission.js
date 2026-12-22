@@ -1,21 +1,15 @@
-// Plugin do OpenCode (API v1) que pede aprovação no DroidDeck.
+// Plugin legado do OpenCode (API v1) que pede aprovação no DroidDeck.
 //
-// Como intercepta: o hook `permission.ask` existe nos tipos do SDK, mas o sistema de
-// permissão do OpenCode nunca o chama — ele publica o evento `permission.asked` no
-// barramento (ver anomalyco/opencode #7006/#9229). O caminho que funciona é escutar
-// esse evento no hook genérico `event` e responder com client.permission.reply:
-// "once" (allow), "always" ou "reject" (deny). Enquanto não responde, o OpenCode
-// segura a ferramenta, então esperar a decisão do celular bloqueia a execução de
-// verdade. Nas builds novas o evento pode vir como `permission.v2.asked`, com
-// action/resources no lugar de permission/patterns, e o reply pode pedir `decision`
-// no lugar de `reply` — este arquivo tenta os dois formatos, nessa ordem.
+// ATENÇÃO (OpenCode 2.5+): nas versões 2.5+, o próprio DroidDeck acompanha o
+// servidor local do OpenCode automaticamente (via ~/.local/state/opencode/service.json
+// e /api/event) para permissões e perguntas interativas — este arquivo NÃO é mais
+// necessário no OpenCode 2.5+. O export default abaixo segue o formato v2 (no-op)
+// para não gerar PluginModule.LoadError caso continue em ~/.config/opencode/plugins/,
+// enquanto o export nomeado DroidDeckPermissions continua atendendo o OpenCode v1.x.
 //
-// Instalação: copie para ~/.config/opencode/plugins/droiddeck-permissions.js
-// (Windows: %USERPROFILE%\.config\opencode\plugins\droiddeck-permissions.js) ou para
-// .opencode/plugins/ na raiz do projeto, e reinicie o OpenCode. Sem o DroidDeck
-// rodando, toda permissão é rejeitada (fail closed). No modo headless (`opencode run`) o
-// núcleo auto-rejeita sem esperar este plugin — a aprovação vale na TUI interativa e no
-// servidor, onde o núcleo aguarda esta resposta.
+// Instalação (somente OpenCode v1.x): copie para
+// ~/.config/opencode/plugins/droiddeck-permissions.js
+// (Windows: %USERPROFILE%\.config\opencode\plugins\droiddeck-permissions.js).
 
 const URL = "http://127.0.0.1:4787/api/ai-permissions/request";
 const TIMEOUT_MS = 150000;
@@ -141,4 +135,9 @@ export const DroidDeckPermissions = async ({ client, directory }) => {
   };
 };
 
-export default DroidDeckPermissions;
+// Export default compatível com o loader v2.5+ (no-op; o DroidDeck já escuta o
+// OpenCode 2.5+ direto pelo backend via service.json + /api/event).
+export default {
+  id: "droiddeck-permissions",
+  setup() {},
+};
