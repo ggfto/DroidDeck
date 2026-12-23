@@ -14,7 +14,7 @@ void main() {
     expect(aiProviderName('claude'), 'Claude');
     expect(aiProviderName('codex'), 'Codex');
     expect(aiProviderName('opencode'), 'OpenCode');
-    expect(aiProviderName('agy'), 'agy');
+    expect(aiProviderName('agy'), 'Antigravity');
     expect(aiProviderName('litellm'), 'LiteLLM');
     expect(aiProviderName('freellmapi'), 'FreeLLMAPI');
     expect(aiProviderName(null), 'Claude');

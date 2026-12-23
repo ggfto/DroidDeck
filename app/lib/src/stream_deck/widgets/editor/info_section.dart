@@ -45,7 +45,7 @@ class InfoSection extends StatelessWidget {
     'url': 'Valor de uma URL (PC)',
     'volume_slider': 'Controle deslizante (volume, brilho, música)',
     'notifications': 'Notificações do Windows',
-    'ai_usage': 'Uso de IA (Claude, Codex, OpenCode, agy, LiteLLM, FreeLLMAPI)',
+    'ai_usage': 'Uso de IA (Claude, Codex, OpenCode, Antigravity, LiteLLM, FreeLLMAPI)',
     'ai_sessions': 'Sessões de IA',
     'website_status': 'Status do site',
     'calendar': 'Calendário',
@@ -360,7 +360,7 @@ class InfoSection extends StatelessWidget {
           'claude': 'Claude',
           'codex': 'Codex',
           'opencode': 'OpenCode',
-          'agy': 'Antigravity (agy)',
+          'agy': 'Antigravity',
           'litellm': 'LiteLLM',
           'freellmapi': 'FreeLLMAPI',
         };
@@ -371,12 +371,17 @@ class InfoSection extends StatelessWidget {
         final chosen = known.where(saved.contains).toList();
         final selected = chosen.isEmpty ? ['claude'] : chosen;
         final provider = selected.first;
-        final hasChoice = selected.any((p) => p == 'claude' || p == 'codex' || p == 'freellmapi');
-        // Com um provedor só, OpenCode e agy são tokens; com vários, o modo escolhido vale para os
+        final hasChoice = selected.any(
+            (p) => p == 'claude' || p == 'codex' || p == 'agy' || p == 'freellmapi');
+        // Com um provedor só, OpenCode é tokens; com vários, o modo escolhido vale para os
         // que têm escolha (o PC força o de cada um). O LiteLLM tem a própria escolha abaixo.
-        final show = selected.length == 1 && (provider == 'opencode' || provider == 'agy')
+        final show = selected.length == 1 && provider == 'opencode'
             ? 'tokens'
             : _p('show', 'plan');
+        // Antigravity: grupo de cota no modo Limites do plano (gemini, third_party ou both).
+        final agyGroup = const {'gemini', 'third_party', 'both'}.contains(params['agy_group'])
+            ? params['agy_group']!
+            : 'gemini';
         // LiteLLM: "usage" (só o gasto, padrão) ou "budget" (gasto contra o teto).
         final liteLlmShow = params['litellm_show'] == 'budget' ? 'budget' : 'usage';
 
@@ -424,6 +429,28 @@ class InfoSection extends StatelessWidget {
                 onSelectionChanged: (v) => _set('show', v.first),
               ),
             ),
+          if (selected.contains('agy') && show != 'tokens')
+            Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(tr('Cota do Antigravity'),
+                      style: TextStyle(fontSize: 12, color: Colors.grey[500])),
+                  const SizedBox(height: 6),
+                  SegmentedButton<String>(
+                    segments: [
+                      const ButtonSegment(value: 'gemini', label: Text('Gemini')),
+                      const ButtonSegment(value: 'third_party', label: Text('Claude/GPT')),
+                      ButtonSegment(value: 'both', label: Text(tr('Ambos'))),
+                    ],
+                    selected: {agyGroup},
+                    onSelectionChanged: (v) =>
+                        _set('agy_group', v.first == 'gemini' ? '' : v.first),
+                  ),
+                ],
+              ),
+            ),
           for (final p in selected.where((p) => p == 'litellm' || p == 'freellmapi')) ...[
             if (p == 'litellm')
               Padding(
@@ -450,7 +477,7 @@ class InfoSection extends StatelessWidget {
             _GatewayKeyField(key: ValueKey('gwkey_$p'), provider: p, remote: remote),
           ],
           _note(selected.length > 1
-              ? tr('Cada ferramenta mostra do seu jeito: OpenCode e agy só tokens e o LiteLLM o gasto em dólar, no modo escolhido abaixo.')
+              ? tr('Cada ferramenta mostra do seu jeito: o OpenCode só tokens e o LiteLLM o gasto em dólar, no modo escolhido abaixo.')
               : provider == 'litellm'
                   ? liteLlmShow == 'budget'
                       ? tr('Quanto do orçamento em dólar já foi gasto no período, pela chave deste PC.')
@@ -458,7 +485,9 @@ class InfoSection extends StatelessWidget {
                   : show == 'plan'
                   ? provider == 'freellmapi'
                       ? tr('Tokens e requisições do mês contra o teto mensal das chaves do gateway.')
-                      : provider == 'codex'
+                      : provider == 'agy'
+                          ? tr('Quanto já foi usado da janela de 5 horas e da semana no Antigravity (via agy usage).')
+                          : provider == 'codex'
                           ? tr('Quanto já foi usado da janela de 5 horas e da semana, pelo último registro '
                               'do Codex neste PC. Atualiza quando o Codex roda.')
                           : tr('Quanto já foi usado da janela de 5 horas e da semana, como no /usage. Usa '
@@ -564,12 +593,12 @@ class InfoSection extends StatelessWidget {
                 const DropdownMenuItem(value: 'claude', child: Text('Claude (Claude Code)')),
                 const DropdownMenuItem(value: 'codex', child: Text('Codex (OpenAI)')),
                 const DropdownMenuItem(value: 'opencode', child: Text('OpenCode')),
-                const DropdownMenuItem(value: 'agy', child: Text('Antigravity (agy)')),
+                const DropdownMenuItem(value: 'agy', child: Text('Antigravity')),
               ],
               onChanged: (v) => _set('provider', v ?? ''),
             ),
           ),
-          _note(tr('Sessões recentes do Claude Code, Codex, OpenCode e agy neste PC (modelo, tokens e última atividade).')),
+          _note(tr('Sessões recentes do Claude Code, Codex, OpenCode e Antigravity neste PC (modelo, tokens e última atividade).')),
         ];
       case 'website_status':
         return [

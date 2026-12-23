@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -53,10 +54,14 @@ namespace DroidDeck.Services
 
         private readonly IHttpClientFactory _http;
         private readonly SemaphoreSlim _lock = new(1, 1);
+        private readonly SemaphoreSlim _agyLock = new(1, 1);
         private (DateTime at, Plan plan)? _claudePlan;
         private DateTime _claudeRetryAt = DateTime.MinValue;
         private TimeSpan _claudeBackoff = TimeSpan.Zero;
         private L.Text? _claudeError;
+        private (DateTime at, AgyPlans plans)? _agyPlans;
+        private DateTime _agyRetryAt = DateTime.MinValue;
+        private L.Text? _agyError;
         private readonly LogScanner _claudeLogs = new(ParseClaudeLine, "\"usage\"");
         private readonly LogScanner _codexLogs = new(ParseCodexLine, "\"token_count\"");
         private readonly LogScanner _agyLogs = new(ParseAgyLine, "\"PLANNER_RESPONSE\"", "transcript.jsonl");
@@ -67,6 +72,9 @@ namespace DroidDeck.Services
         public record Window(double Percent, DateTimeOffset? ResetsAt);
 
         public record Plan(Window? Session, Window? Week);
+
+        /// <summary>Cotas do Antigravity (agy usage --json): Gemini e modelos Claude/GPT.</summary>
+        public record AgyPlans(Plan? Gemini, Plan? ThirdParty);
 
         public record Tokens(long Today, long Week);
 
@@ -117,12 +125,18 @@ namespace DroidDeck.Services
 
         // ---- Limites do plano ----
 
-        public async Task<Plan> PlanAsync(string provider)
+        public async Task<Plan> PlanAsync(string provider, string agyGroup = "gemini")
         {
             if (provider == Opencode)
                 throw new LocalizedException("O OpenCode não tem limites de plano; mostre os tokens.");
             if (provider == Agy)
-                throw new LocalizedException("O agy CLI não tem limites de plano; mostre os tokens.");
+            {
+                var plans = await AgyPlansAsync();
+                var chosen = AgyGroupOf(agyGroup) == "third_party"
+                    ? plans.ThirdParty ?? plans.Gemini
+                    : plans.Gemini ?? plans.ThirdParty;
+                return chosen ?? throw new LocalizedException("Não consegui ler os limites do Antigravity (agy usage).");
+            }
             // LiteLLM/FreeLLMAPI não passam por aqui: o InfoService consulta o gateway direto.
             if (provider == LiteLlm)
                 throw new LocalizedException("O LiteLLM mostra o orçamento do gateway.");
@@ -242,6 +256,191 @@ namespace DroidDeck.Services
                 return new Window(u.GetDouble(), resets);
             }
             return new Plan(Read("five_hour"), Read("seven_day"));
+        }
+
+        // ---- Antigravity (agy usage --json) ----
+
+        /// <summary>Grupo de cota do Antigravity: "gemini" (padrão), "third_party" (Claude/GPT) ou "both".</summary>
+        public static string AgyGroupOf(string? group) => (group?.Trim().ToLowerInvariant()) switch
+        {
+            "third_party" or "claude_gpt" or "3p" => "third_party",
+            "both" or "ambos" => "both",
+            _ => "gemini",
+        };
+
+        /// <summary>Limites de 5 h e semana do Antigravity via `agy usage --json` (cache de 5 min).</summary>
+        public async Task<AgyPlans> AgyPlansAsync()
+        {
+            await _agyLock.WaitAsync();
+            try
+            {
+                var now = DateTime.UtcNow;
+                if (_agyPlans is { } c && now - c.at < PlanCache) return c.plans;
+                if (now < _agyRetryAt)
+                    return _agyPlans?.plans ?? throw new LocalizedException(_agyError ?? new L.Text("Não consegui ler os limites do Antigravity (agy usage)."));
+                try
+                {
+                    var json = await RunAgyUsageAsync();
+                    var plans = ParseAgyUsage(json);
+                    if (plans.Gemini == null && plans.ThirdParty == null)
+                        throw new LocalizedException("Não consegui ler os limites do Antigravity (agy usage).");
+                    _agyPlans = (now, plans);
+                    _agyError = null;
+                    return plans;
+                }
+                catch (LocalizedException ex)
+                {
+                    _agyRetryAt = now + TimeSpan.FromMinutes(1);
+                    _agyError = ex.Text;
+                    if (_agyPlans is { } last) return last.plans;
+                    throw;
+                }
+            }
+            finally
+            {
+                _agyLock.Release();
+            }
+        }
+
+        private static string? FindAgyCli()
+        {
+            var explicitPath = Environment.GetEnvironmentVariable("AGY_CLI_PATH");
+            if (!string.IsNullOrWhiteSpace(explicitPath) && File.Exists(explicitPath))
+                return explicitPath;
+
+            var exe = OperatingSystem.IsWindows() ? "agy.exe" : "agy";
+            var pathEnv = Environment.GetEnvironmentVariable("PATH") ?? "";
+            foreach (var dir in pathEnv.Split(Path.PathSeparator))
+            {
+                if (string.IsNullOrWhiteSpace(dir)) continue;
+                var candidate = Path.Combine(dir.Trim(), exe);
+                if (File.Exists(candidate)) return candidate;
+            }
+
+            if (OperatingSystem.IsWindows())
+            {
+                var local = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "agy", "bin", "agy.exe");
+                if (File.Exists(local)) return local;
+            }
+            else
+            {
+                var local = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".local", "bin", "agy");
+                if (File.Exists(local)) return local;
+            }
+            return null;
+        }
+
+        private static async Task<string> RunAgyUsageAsync()
+        {
+            var exe = FindAgyCli() ?? throw new LocalizedException("Não encontrei o agy CLI neste PC.");
+            var psi = new ProcessStartInfo(exe, "usage --json")
+            {
+                CreateNoWindow = true,
+                UseShellExecute = false,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                StandardOutputEncoding = Encoding.UTF8,
+                StandardErrorEncoding = Encoding.UTF8,
+            };
+            using var proc = Process.Start(psi) ?? throw new LocalizedException("Não encontrei o agy CLI neste PC.");
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+            var stdoutTask = proc.StandardOutput.ReadToEndAsync(cts.Token);
+            var stderrTask = proc.StandardError.ReadToEndAsync(cts.Token);
+            try
+            {
+                await proc.WaitForExitAsync(cts.Token);
+            }
+            catch (OperationCanceledException)
+            {
+                try { proc.Kill(entireProcessTree: true); } catch { }
+                throw new LocalizedException("Não consegui ler os limites do Antigravity (agy usage).");
+            }
+            var output = (await stdoutTask).Trim();
+            _ = await stderrTask;
+            if (proc.ExitCode != 0 || string.IsNullOrEmpty(output))
+                throw new LocalizedException("Não consegui ler os limites do Antigravity (agy usage).");
+            return output;
+        }
+
+        /// <summary>
+        /// Interpreta a saída JSON de `agy usage --json`: cada grupo traz buckets com
+        /// window ("5h" / "weekly"), remaining_fraction (0..1) e reset_time. Converte para
+        /// percentual usado (0..100), igual ao Claude e ao Codex.
+        /// </summary>
+        public static AgyPlans ParseAgyUsage(string json)
+        {
+            if (string.IsNullOrWhiteSpace(json)) return new AgyPlans(null, null);
+            try
+            {
+                using var doc = JsonDocument.Parse(json);
+                var root = doc.RootElement;
+                JsonElement groups;
+                if (root.TryGetProperty("command", out var cmd) && cmd.ValueKind == JsonValueKind.Object
+                    && cmd.TryGetProperty("data", out var data) && data.ValueKind == JsonValueKind.Object
+                    && data.TryGetProperty("groups", out var g) && g.ValueKind == JsonValueKind.Array)
+                {
+                    groups = g;
+                }
+                else if (root.TryGetProperty("groups", out var direct) && direct.ValueKind == JsonValueKind.Array)
+                {
+                    groups = direct;
+                }
+                else
+                {
+                    return new AgyPlans(null, null);
+                }
+
+                Plan? gemini = null;
+                Plan? thirdParty = null;
+
+                foreach (var group in groups.EnumerateArray())
+                {
+                    if (group.ValueKind != JsonValueKind.Object) continue;
+                    if (!group.TryGetProperty("buckets", out var buckets) || buckets.ValueKind != JsonValueKind.Array) continue;
+
+                    var groupName = group.TryGetProperty("name", out var gn) && gn.ValueKind == JsonValueKind.String
+                        ? gn.GetString() ?? "" : "";
+                    Window? session = null;
+                    Window? week = null;
+                    var hasGeminiId = false;
+                    var hasThirdPartyId = false;
+
+                    foreach (var b in buckets.EnumerateArray())
+                    {
+                        if (b.ValueKind != JsonValueKind.Object) continue;
+                        if (!b.TryGetProperty("remaining_fraction", out var rf) || rf.ValueKind != JsonValueKind.Number) continue;
+                        var used = Math.Clamp((1.0 - rf.GetDouble()) * 100.0, 0.0, 100.0);
+                        DateTimeOffset? resets = b.TryGetProperty("reset_time", out var rt) && rt.ValueKind == JsonValueKind.String
+                            && DateTimeOffset.TryParse(rt.GetString(), CultureInfo.InvariantCulture, DateTimeStyles.None, out var at)
+                            ? at : null;
+
+                        var id = b.TryGetProperty("id", out var idEl) && idEl.ValueKind == JsonValueKind.String ? idEl.GetString() ?? "" : "";
+                        var window = b.TryGetProperty("window", out var wEl) && wEl.ValueKind == JsonValueKind.String ? wEl.GetString() ?? "" : "";
+                        if (id.StartsWith("gemini-", StringComparison.OrdinalIgnoreCase)) hasGeminiId = true;
+                        if (id.StartsWith("3p-", StringComparison.OrdinalIgnoreCase)) hasThirdPartyId = true;
+
+                        if (window.Equals("5h", StringComparison.OrdinalIgnoreCase) || id.EndsWith("-5h", StringComparison.OrdinalIgnoreCase))
+                            session = new Window(used, resets);
+                        else if (window.Equals("weekly", StringComparison.OrdinalIgnoreCase) || id.EndsWith("-weekly", StringComparison.OrdinalIgnoreCase))
+                            week = new Window(used, resets);
+                    }
+
+                    if (session == null && week == null) continue;
+                    var plan = new Plan(session, week);
+                    if (hasGeminiId || groupName.Contains("gemini", StringComparison.OrdinalIgnoreCase))
+                        gemini ??= plan;
+                    else if (hasThirdPartyId || groupName.Contains("claude", StringComparison.OrdinalIgnoreCase) || groupName.Contains("gpt", StringComparison.OrdinalIgnoreCase))
+                        thirdParty ??= plan;
+                    else
+                        thirdParty ??= plan;
+                }
+
+                return new AgyPlans(gemini, thirdParty);
+            }
+            catch (Exception ex) when (ex is JsonException or FormatException or InvalidOperationException)
+            {
+                return new AgyPlans(null, null);
+            }
         }
 
         // ---- Gateways próprios (LiteLLM e FreeLLMAPI) ----
@@ -441,7 +640,7 @@ namespace DroidDeck.Services
         /// próprio parâmetro (litellm_show), não o "show" dos demais.</summary>
         private static string ModeOf(string provider, string show, string liteLlmShow = "") =>
             provider == LiteLlm ? LiteLlmMode(liteLlmShow)
-            : provider is Opencode or Agy || show == "tokens" ? "tokens"
+            : provider == Opencode || show == "tokens" ? "tokens"
             : "plan";
 
         /// <summary>LiteLLM: "usage" (padrão, e valor de perfis antigos/inválidos) mostra só
@@ -454,12 +653,12 @@ namespace DroidDeck.Services
         /// Error da seção dele (num botão de um provedor só, quem chama relança — ver InfoService).
         /// </summary>
         public async Task<List<AiSection>> SectionsAsync(IReadOnlyList<string> providers, string show,
-            string liteLlmUrl = "", string freeLlmApiUrl = "", string liteLlmShow = "")
+            string liteLlmUrl = "", string freeLlmApiUrl = "", string liteLlmShow = "", string agyGroup = "")
         {
             var sections = new List<AiSection>();
             foreach (var provider in providers)
             {
-                try { sections.Add(await OneSectionAsync(provider, show, liteLlmUrl, freeLlmApiUrl, liteLlmShow)); }
+                try { sections.Add(await OneSectionAsync(provider, show, liteLlmUrl, freeLlmApiUrl, liteLlmShow, agyGroup)); }
                 catch (LocalizedException ex)
                 {
                     sections.Add(new AiSection(provider, ModeOf(provider, show, liteLlmShow),
@@ -469,7 +668,7 @@ namespace DroidDeck.Services
             return sections;
         }
 
-        private async Task<AiSection> OneSectionAsync(string provider, string show, string liteLlmUrl, string freeLlmApiUrl, string liteLlmShow = "")
+        private async Task<AiSection> OneSectionAsync(string provider, string show, string liteLlmUrl, string freeLlmApiUrl, string liteLlmShow = "", string agyGroup = "")
         {
             if (provider == LiteLlm)
             {
@@ -498,7 +697,7 @@ namespace DroidDeck.Services
                 }
                 return new AiSection(provider, ModeOf(provider, show, liteLlmShow), rows);
             }
-            if (show == "tokens" || provider is Opencode or Agy)
+            if (show == "tokens" || provider == Opencode)
             {
                 var t = await TokensAsync(provider);
                 return new AiSection(provider, "tokens", new List<InfoService.InfoRow>
@@ -507,6 +706,14 @@ namespace DroidDeck.Services
                     new() { Key = "week_tokens", Count = t.Week },
                 });
             }
+            if (provider == Agy)
+            {
+                var plans = await AgyPlansAsync();
+                var agyRows = BuildAgyPlanRows(plans, agyGroup);
+                if (agyRows.Count == 0)
+                    throw new LocalizedException("Não consegui ler os limites do Antigravity (agy usage).");
+                return new AiSection(provider, "plan", agyRows);
+            }
             var plan = await PlanAsync(provider);
             var planRows = new List<InfoService.InfoRow>();
             if (plan.Session != null)
@@ -514,6 +721,35 @@ namespace DroidDeck.Services
             if (plan.Week != null)
                 planRows.Add(new InfoService.InfoRow { Key = "week", Percent = Math.Round(plan.Week.Percent), ResetsAt = plan.Week.ResetsAt });
             return new AiSection(provider, "plan", planRows);
+        }
+
+        /// <summary>Monta as linhas de barra de cota do Antigravity para Gemini, Claude/GPT ou ambos.</summary>
+        public static List<InfoService.InfoRow> BuildAgyPlanRows(AgyPlans plans, string? group)
+        {
+            var rows = new List<InfoService.InfoRow>();
+            void Add(Plan? p, string sessionKey, string weekKey)
+            {
+                if (p == null) return;
+                if (p.Session != null)
+                    rows.Add(new InfoService.InfoRow { Key = sessionKey, Percent = Math.Round(p.Session.Percent), ResetsAt = p.Session.ResetsAt });
+                if (p.Week != null)
+                    rows.Add(new InfoService.InfoRow { Key = weekKey, Percent = Math.Round(p.Week.Percent), ResetsAt = p.Week.ResetsAt });
+            }
+
+            switch (AgyGroupOf(group))
+            {
+                case "both":
+                    Add(plans.Gemini, "agy_gemini_session", "agy_gemini_week");
+                    Add(plans.ThirdParty, "agy_3p_session", "agy_3p_week");
+                    break;
+                case "third_party":
+                    Add(plans.ThirdParty ?? plans.Gemini, "session", "week");
+                    break;
+                default:
+                    Add(plans.Gemini ?? plans.ThirdParty, "session", "week");
+                    break;
+            }
+            return rows;
         }
 
         /// <summary>

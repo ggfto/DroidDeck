@@ -265,7 +265,7 @@ namespace DroidDeck.Services
                     TypeNotifications => await NotificationsAsync(Param(b, "app")),
                     TypeAiUsage => await AiUsageAsync(Param(b, "providers", ""), Param(b, "provider", AiUsageService.Claude),
                         Param(b, "show", "plan"), Param(b, "litellm_url", Param(b, "url", "")), Param(b, "freellmapi_url", Param(b, "url", "")),
-                        Param(b, "litellm_show", "")),
+                        Param(b, "litellm_show", ""), Param(b, "agy_group", "")),
                     TypeAiSessions => await AiSessionsAsync(Param(b, "provider")),
                     TypeWebsiteStatus => await WebsiteStatusAsync(Param(b, "url")),
                     TypeCalendar => await CalendarAsync(Param(b, "url")),
@@ -317,10 +317,10 @@ namespace DroidDeck.Services
         // ---- Uso de IA ----
 
         private async Task<InfoValue> AiUsageAsync(string providersCsv, string provider, string show,
-            string liteLlmUrl = "", string freeLlmApiUrl = "", string liteLlmShow = "")
+            string liteLlmUrl = "", string freeLlmApiUrl = "", string liteLlmShow = "", string agyGroup = "")
         {
             var providers = AiUsageService.ProvidersOf(providersCsv, provider);
-            var sections = await _ai.SectionsAsync(providers, show, liteLlmUrl, freeLlmApiUrl, liteLlmShow);
+            var sections = await _ai.SectionsAsync(providers, show, liteLlmUrl, freeLlmApiUrl, liteLlmShow, agyGroup);
             if (providers.Count == 1)
             {
                 // Um provedor só: comportamento de sempre (erro vira o aviso do botão inteiro).

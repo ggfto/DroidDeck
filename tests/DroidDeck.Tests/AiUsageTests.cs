@@ -364,11 +364,56 @@ namespace DroidDeck.Tests
         }
 
         [Fact]
-        public async Task Agy_Plano_ExplicaQueNaoTemLimites()
+        public void Agy_ParseUsage_ConverteRemainingEmPercentualUsadoEMontaGrupos()
         {
-            var ai = new AiUsageService(new FakeFactory(new FakeHandler()));
-            var ex = await Assert.ThrowsAnyAsync<InvalidOperationException>(() => ai.PlanAsync(AiUsageService.Agy));
-            Assert.Contains("agy", ex.Message);
+            const string json = """
+                {
+                  "status": "SUCCESS",
+                  "command": {
+                    "name": "usage",
+                    "data": {
+                      "groups": [
+                        {
+                          "name": "Gemini Models",
+                          "buckets": [
+                            {"id": "gemini-weekly", "window": "weekly", "remaining_fraction": 0.75, "reset_time": "2026-12-30T16:00:00Z"},
+                            {"id": "gemini-5h", "window": "5h", "remaining_fraction": 0.90, "reset_time": "2026-12-23T17:30:00Z"}
+                          ]
+                        },
+                        {
+                          "name": "Claude and GPT models",
+                          "buckets": [
+                            {"id": "3p-weekly", "window": "weekly", "remaining_fraction": 0.60},
+                            {"id": "3p-5h", "window": "5h", "remaining_fraction": 0.80}
+                          ]
+                        }
+                      ]
+                    }
+                  }
+                }
+                """;
+            var plans = AiUsageService.ParseAgyUsage(json);
+            Assert.NotNull(plans.Gemini);
+            Assert.NotNull(plans.ThirdParty);
+            Assert.Equal(10, Math.Round(plans.Gemini!.Session!.Percent));
+            Assert.Equal(25, Math.Round(plans.Gemini.Week!.Percent));
+            Assert.Equal(new DateTimeOffset(2026, 12, 30, 16, 0, 0, TimeSpan.Zero), plans.Gemini.Week.ResetsAt);
+            Assert.Equal(20, Math.Round(plans.ThirdParty!.Session!.Percent));
+            Assert.Equal(40, Math.Round(plans.ThirdParty.Week!.Percent));
+
+            var geminiRows = AiUsageService.BuildAgyPlanRows(plans, "gemini");
+            Assert.Equal(new[] { "session", "week" }, geminiRows.Select(r => r.Key));
+            Assert.Equal(10, geminiRows[0].Percent);
+
+            var tpRows = AiUsageService.BuildAgyPlanRows(plans, "third_party");
+            Assert.Equal(new[] { "session", "week" }, tpRows.Select(r => r.Key));
+            Assert.Equal(20, tpRows[0].Percent);
+
+            var bothRows = AiUsageService.BuildAgyPlanRows(plans, "both");
+            Assert.Equal(
+                new[] { "agy_gemini_session", "agy_gemini_week", "agy_3p_session", "agy_3p_week" },
+                bothRows.Select(r => r.Key));
+            Assert.Equal(new double?[] { 10, 25, 20, 40 }, bothRows.Select(r => r.Percent));
         }
 
         [Fact]

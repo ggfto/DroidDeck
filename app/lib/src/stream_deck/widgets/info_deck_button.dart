@@ -935,6 +935,10 @@ class _InfoDeckButtonState extends State<InfoDeckButton> {
           final rows = ((s['rows'] as List?) ?? const []).whereType<Map>().toList();
           String rowName(String key) => switch (key) {
                 'session' => tr('5 horas'),
+                'agy_gemini_session' => tr('Gemini · 5h'),
+                'agy_gemini_week' => tr('Gemini · Semana'),
+                'agy_3p_session' => tr('Claude/GPT · 5h'),
+                'agy_3p_week' => tr('Claude/GPT · Semana'),
                 'budget' => tr('Orçamento'),
                 'usage' => tr('Uso'),
                 'month_tokens' => tr('Tokens no mês'),
@@ -1039,8 +1043,8 @@ class _InfoDeckButtonState extends State<InfoDeckButton> {
   Widget _buildAiUsage(List<Map> rows) {
     final provider = aiProviderName(_params['provider']);
     final title = _label ?? provider;
-    // OpenCode e agy são sempre tokens (não têm janela de plano), mesmo em perfil antigo com show=plan.
-    if (_params['show'] == 'tokens' || _params['provider'] == 'opencode' || _params['provider'] == 'agy') {
+    // OpenCode é sempre tokens (não tem janela de plano), mesmo em perfil antigo com show=plan.
+    if (_params['show'] == 'tokens' || _params['provider'] == 'opencode') {
       int count(String key) =>
           (rows.firstWhere((r) => r['key'] == key, orElse: () => const {})['count'] as num?)
               ?.toInt() ??
@@ -1076,7 +1080,7 @@ class _InfoDeckButtonState extends State<InfoDeckButton> {
       );
     }
     return LayoutBuilder(builder: (context, c) {
-      final roomy = c.maxHeight >= 120;
+      final roomy = c.maxHeight >= (rows.length > 2 ? 220 : 120);
       final fg = DeckTile.foregroundOf(context);
       Widget row(Map r) {
         final pctRaw = (r['percent'] as num?)?.toDouble();
@@ -1086,6 +1090,10 @@ class _InfoDeckButtonState extends State<InfoDeckButton> {
         final resets = DateTime.tryParse('${r['resetsAt'] ?? ''}')?.toLocal();
         final name = switch (r['key']) {
           'session' => tr('5 horas'),
+          'agy_gemini_session' => tr('Gemini · 5h'),
+          'agy_gemini_week' => tr('Gemini · Semana'),
+          'agy_3p_session' => tr('Claude/GPT · 5h'),
+          'agy_3p_week' => tr('Claude/GPT · Semana'),
           'budget' => tr('Orçamento'),
           'usage' => tr('Uso'),
           'month_tokens' => tr('Tokens no mês'),
@@ -1093,7 +1101,10 @@ class _InfoDeckButtonState extends State<InfoDeckButton> {
           _ => tr('Semana'),
         };
         // Semana: compara com o ritmo que fecharia a semana em 100%.
-        final pace = r['key'] == 'week' && resets != null ? WeekPace.of(pct, resets) : null;
+        final isWeek = r['key'] == 'week' ||
+            r['key'] == 'agy_gemini_week' ||
+            r['key'] == 'agy_3p_week';
+        final pace = isWeek && resets != null ? WeekPace.of(pct, resets) : null;
         final paceColor = switch (pace?.status) {
           PaceStatus.high => Colors.orangeAccent,
           PaceStatus.low => Colors.lightBlueAccent,
@@ -1170,21 +1181,29 @@ class _InfoDeckButtonState extends State<InfoDeckButton> {
         );
       }
 
+      final content = Column(
+        mainAxisSize: MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+            const Icon(Icons.auto_awesome, size: 12),
+            const SizedBox(width: 4),
+            Flexible(child: _small(title, alpha: 0.85)),
+          ]),
+          const SizedBox(height: 2),
+          if (rows.isEmpty) _small(tr('Sem dados'))
+          else
+            for (final r in rows) row(r),
+        ],
+      );
       return Padding(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-              const Icon(Icons.auto_awesome, size: 12),
-              const SizedBox(width: 4),
-              Flexible(child: _small(title, alpha: 0.85)),
-            ]),
-            const SizedBox(height: 2),
-            if (rows.isEmpty) _small(tr('Sem dados'))
-            else
-              for (final r in rows) row(r),
-          ],
+        child: Align(
+          alignment: Alignment.center,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: SizedBox(width: math.max(0, c.maxWidth - 16), child: content),
+          ),
         ),
       );
     });
@@ -1706,7 +1725,7 @@ IconData aiProviderIcon(String provider) => switch (provider) {
 String aiProviderName(String? provider) => switch (provider) {
       'codex' => 'Codex',
       'opencode' => 'OpenCode',
-      'agy' => 'agy',
+      'agy' => 'Antigravity',
       'litellm' => 'LiteLLM',
       'freellmapi' => 'FreeLLMAPI',
       _ => 'Claude',
