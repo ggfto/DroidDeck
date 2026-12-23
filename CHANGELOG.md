@@ -1,3 +1,11 @@
+# [1.20.0](https://github.com/ggfto/DroidDeck/compare/v1.19.0...v1.20.0) (2026-12-23)
+
+
+### Features
+
+* **ai:** exibir Antigravity e barras de cota (Gemini, Claude/GPT ou ambos) ([5d054be](https://github.com/ggfto/DroidDeck/commit/5d054be39a61d8b6525dcfe20ef10b76480a1bce))
+* **deck:** pastas popup estilo Android com prévia 2×2 e modos áudio, mídia, câmera e OBS ([1d2adac](https://github.com/ggfto/DroidDeck/commit/1d2adace90cd12c438cda92b5c92ba71de02932a))
+
 # [1.19.0](https://github.com/ggfto/DroidDeck/compare/v1.18.1...v1.19.0) (2026-12-22)
 
 
