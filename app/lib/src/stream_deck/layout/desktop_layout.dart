@@ -1,6 +1,7 @@
 import 'grid_placement.dart';
 import '../widgets/share_profile_dialog.dart';
 import 'package:droiddeck/src/config/triggers_page.dart';
+import 'package:droiddeck/src/stream_deck/buttons/folder_button.dart';
 import 'package:droiddeck/src/stream_deck/stream_deck_controller.dart';
 import 'package:droiddeck/src/stream_deck/widgets/button_property_panel.dart';
 import 'package:droiddeck/src/stream_deck/widgets/copy_move_dialog.dart';
@@ -94,7 +95,10 @@ class _SteamDeckDesktopLayoutState extends State<SteamDeckDesktopLayout> {
                         Expanded(
                           child: currentProfile == null
                               ? Center(child: Text(tr('Nenhum perfil selecionado')))
-                              : _buildDeckGrid(currentProfile),
+                              : DeckProfilesScope(
+                                  profiles: profiles,
+                                  child: _buildDeckGrid(currentProfile),
+                                ),
                         ),
                       ],
                     ),

@@ -4,6 +4,7 @@ import 'account_buttons.dart';
 import 'button_look.dart';
 import 'default_button.dart';
 import 'discord_button.dart';
+import 'folder_button.dart';
 import 'key_button.dart';
 import 'obs_button.dart';
 import 'studio_buttons.dart';
@@ -14,6 +15,7 @@ import 'windows_button.dart';
 /// Desenhista de cada tipo de ação. Tipo fora daqui usa o [DefaultButtonRenderer].
 /// O timer tem widget próprio (relógio que anda sozinho) e não passa por aqui.
 const Map<String, ButtonRenderer> _renderers = {
+  'open_profile': FolderButtonRenderer(),
   'key': KeyButtonRenderer(),
   'keyboard_key': KeyButtonRenderer(),
   'send_key': KeyButtonRenderer(),

@@ -8,10 +8,12 @@ import 'package:droiddeck/src/studio/tally_page.dart';
 import 'package:droiddeck/src/stream_deck/layout/grid_placement.dart';
 import 'package:droiddeck/src/stream_deck/widgets/connection_chip.dart';
 import 'package:droiddeck/src/stream_deck/actions/action_catalog.dart';
+import 'package:droiddeck/src/stream_deck/buttons/folder_button.dart';
 import 'package:droiddeck/src/stream_deck/stream_deck_controller.dart';
 import 'package:droiddeck/src/stream_deck/widgets/dynamic_deck_button.dart';
 import 'package:droiddeck/src/stream_deck/widgets/button_editor_dialog.dart';
 import 'package:droiddeck/src/stream_deck/widgets/copy_move_dialog.dart';
+import 'package:droiddeck/src/stream_deck/widgets/folder_popup_dialog.dart';
 import 'package:droiddeck/src/stream_deck/widgets/profile_settings_dialog.dart';
 import 'package:droiddeck/core/core.dart';
 import 'package:flutter/foundation.dart';
@@ -392,6 +394,22 @@ class _StreamDeckPageState extends State<StreamDeckPage> {
     final action = b.actionFor(gesture);
     final type = action?.type;
     if (type == 'open_profile') {
+      if (isPopupFolderAction(action)) {
+        showFolderPopup(
+          context: context,
+          triggerButton: b,
+          profiles: profiles,
+          onPressButton: (inner) => _handlePress(inner, profiles),
+          onOpenFullscreen: (target) {
+            setState(() {
+              _rootProfile ??= controller.currentProfile.value;
+              _navStack.add(target.id);
+              controller.currentProfile.value = target;
+            });
+          },
+        );
+        return;
+      }
       final targetId = action!.parameters['profileId'];
       DeckProfile? target;
       try {
@@ -903,7 +921,9 @@ class _StreamDeckPageState extends State<StreamDeckPage> {
     }
 
     // Voltar do Android fecha a pasta aberta antes de sair do app.
-    return PopScope(
+    return DeckProfilesScope(
+      profiles: profiles,
+      child: PopScope(
       canPop: _navStack.isEmpty,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) _goBack(profiles);
@@ -1108,6 +1128,7 @@ class _StreamDeckPageState extends State<StreamDeckPage> {
           ),
         ),
       ),
+    ),
     );
   }
 }
