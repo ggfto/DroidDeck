@@ -1,3 +1,10 @@
+# [1.21.0](https://github.com/ggfto/DroidDeck/compare/v1.20.0...v1.21.0) (2026-12-24)
+
+
+### Features
+
+* **i18n:** completar tradução em hindi (100% das chaves) ([fbecf59](https://github.com/ggfto/DroidDeck/commit/fbecf59691cd152d0478f1ffa6e1e791a79793bf))
+
 # [1.20.0](https://github.com/ggfto/DroidDeck/compare/v1.19.0...v1.20.0) (2026-12-23)
 
 
