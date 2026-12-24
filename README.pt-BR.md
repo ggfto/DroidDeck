@@ -53,7 +53,7 @@ app na bandeja do sistema; o celular conversa com ele pela rede local.
 | 🪟 **Windows** | Troque o dispositivo de áudio padrão (fone ↔ caixa de som), trave, suspenda ou desligue a tela. |
 | ⏱️ **Timers** | Timer, cronômetro, pomodoro e contadores com o relógio ao vivo no botão. |
 | 🎮 **Steam** | Escolha um jogo instalado e o botão ganha a capa dele; um toque abre o jogo. |
-| 🗂️ **Perfis** | Pastas, ações de toque longo e toque duplo, troca automática pelo app em foco, backup `.droiddeck` e uma cópia offline do deck no celular. |
+| 🗂️ **Perfis e pastas popup** | **Pastas popup estilo Android** com prévia 2×2 (linkadas a qualquer perfil ou prontas para **Áudio/apps**, **Mídia**, **Câmera** e **OBS**), pastas tradicionais, toque longo e toque duplo, troca automática pelo app em foco, backup `.droiddeck` e modo offline. |
 | 🔊 **Mixer de áudio** | Silencie apps, ajuste o volume de dispositivos, ligue e desligue o microfone. O celular também tem um mixer completo por app. |
 | ⏯️ **Mídia** | Tocar/pausar, próxima e anterior para o que estiver tocando no Windows (Spotify, navegador, players). |
 | 📊 **Monitores ao vivo** | Medidores de CPU, GPU, RAM, disco, bateria, ping e rede atualizados a cada segundo; monitor de status de sites (HTTP e latência). |
@@ -64,9 +64,9 @@ app na bandeja do sistema; o celular conversa com ele pela rede local.
 | 🎧 **Spotify** | Player, curtir, aleatório, playlists e a capa do álbum no botão (Premium). |
 | 📡 **Twitch e YouTube** | Marcadores, clipes, anúncios, enquetes e chat; ao vivo e espectadores. |
 | 🔁 **Dois estados e informação** | Botões liga/desliga com ícone e rótulo próprios; relógio digital e analógico, calendário do mês e agenda com vários feeds ICS, clima, tocando agora, notas, feed RSS, porta-retratos, notificações do Windows, saída de comando e valores de URL no botão; macros gravadas pelo teclado. |
-| 🖱️ **Celular como ferramenta do PC** | Use um botão do deck como **trackpad**, **ditado por voz** ou **webcam do celular** (transmitida para OBS/navegador). |
-| 🧠 **Ferramentas de IA** | Acompanhe o uso/orçamento de provedores de IA (OpenCode, LiteLLM etc.) e gerencie sessões de IA com aprovações pelo celular. |
-| 🎚️ **Controles deslizantes e botões grandes** | Controles de volume do PC, do microfone ou de um app; botões que ocupam várias casas; ícones em GIF animado. |
+| 🖱️ **Celular como ferramenta do PC** | Use um botão do deck como **trackpad**, **ditado por voz** ou **webcam do celular** — câmera virtual nativa no Windows (`DroidDeck Camera`, Media Foundation + DirectShow), streaming WebSocket binário (Android e navegador) e **filtro de privacidade** em um toque. |
+| 🧠 **Ferramentas de IA** | Acompanhe cotas e tokens de **Claude Code, Codex, OpenCode, Antigravity (`agy`), LiteLLM e FreeLLMAPI**, veja sessões ao vivo e aprove permissões/perguntas pelo celular (watcher nativo para OpenCode v2.5+ e hooks para Claude Code e `agy`). |
+| 🎚️ **Controles deslizantes e botões grandes** | Controles de volume do PC, do microfone ou de um app; botões que ocupam várias casas e **se deformam em memória** ao colocar outro botão sobre um quadrante; ícones em GIF animado. |
 | 🤖 **Automações** | Um botão apertado sozinho num horário, quando um app abre ou fecha, ou quando o PC volta da suspensão. |
 | 📥 **Importar e compartilhar** | Importe perfis do Stream Deck da Elgato, compartilhe um perfil por link ou QR, comece pela [galeria de perfis](https://me.gf2.in/DroidDeck/gallery/). |
 | 🖥️ **Vários PCs** | Um celular pareado com mais de um PC, trocando pela barra do deck. |

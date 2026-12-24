@@ -56,13 +56,13 @@ Você precisa das duas partes:
 
 -   :material-chart-donut: **Informação ao vivo**
 
-    Medidores de CPU, GPU, RAM e rede, relógio, clima, tocando agora, notificações do Windows, uso de IA,
-    controles deslizantes, timers e pomodoro, botões de dois estados, botões grandes e ícones em GIF animado.
+    Medidores de CPU, GPU, RAM e rede, relógio, clima, tocando agora, notificações do Windows, uso e sessões de IA (Claude, Codex, OpenCode, Antigravity, LiteLLM, FreeLLMAPI),
+    webcam do celular como câmera virtual no Windows (com filtro de privacidade), controles deslizantes, timers e pomodoro, botões de dois estados, botões grandes e ícones em GIF animado.
     [Monitores e informação](guide/monitors.md) · [Aparência](guide/appearance.md)
 
 -   :material-folder-multiple: **Perfis e automação**
 
-    Pastas, toque longo e toque duplo, troca pelo app em foco, automações, importação do Stream Deck,
+    Pastas popup estilo Android (prévia 2×2, áudio/apps, mídia, câmera e OBS), pastas em tela cheia, toque longo e toque duplo, troca pelo app em foco, automações, importação do Stream Deck,
     compartilhamento por link ou QR, e o deck em qualquer navegador ou pelo USB.
     [Perfis](guide/profiles.md) · [Automações](guide/automations.md)
 

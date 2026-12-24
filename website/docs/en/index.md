@@ -56,13 +56,13 @@ You need both parts:
 
 -   :material-chart-donut: **Live information**
 
-    CPU, GPU, RAM and network gauges, clock, weather, now playing, Windows notifications, AI usage,
-    sliders, timers and pomodoro, two-state toggles, big buttons and animated GIF icons.
+    CPU, GPU, RAM and network gauges, clock, weather, now playing, Windows notifications, AI usage and sessions (Claude, Codex, OpenCode, Antigravity, LiteLLM, FreeLLMAPI),
+    phone camera as a native Windows virtual camera (with privacy filter), sliders, timers and pomodoro, two-state toggles, big buttons and animated GIF icons.
     [Monitors & info](guide/monitors.md) · [Appearance](guide/appearance.md)
 
 -   :material-folder-multiple: **Profiles and automation**
 
-    Folders, long-press and double-tap, switching by the focused app, automations, Stream Deck
+    Android-style popup folders (2×2 preview, audio/apps, media, camera and OBS), full-screen folders, long-press and double-tap, switching by the focused app, automations, Stream Deck
     import, sharing by link or QR, and the deck in any browser or over USB.
     [Profiles](guide/profiles.md) · [Automations](guide/automations.md)
 

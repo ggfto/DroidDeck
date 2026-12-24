@@ -50,9 +50,9 @@ Os medidores mudam de cor conforme a carga: **verde** até 60 %, **laranja** aci
 | **Webcam** | Um quadro por vez de uma câmera: foto HTTP (instantâneo), RTSP pelo ffmpeg instalado no PC, ou uma fonte/cena do OBS (com ele aberto e conectado). | Fonte do OBS (opcional), endereço da câmera; atualizar a cada (segundos). |
 | **Trackpad** | Arrastar o dedo move o mouse do PC; os botões embaixo são clique esquerdo e direito. | — (sem opções) |
 | **Ditado por voz** | Falar no microfone do celular e o texto sair digitado no app em foco no PC. | — (sem opções) |
-| **Câmera do celular** | Transmite a câmera deste celular para o PC (toque no ícone para ligar/desligar). No OBS, aparece como fonte de navegador em `http://localhost:4787/api/webcam/page`. | — (sem opções) |
+| **Câmera do celular** | Transmite a câmera deste celular (ou do navegador, em HTTPS/`localhost`) para o PC via WebSocket binário de baixa latência (24–30 FPS). No Windows, pode aparecer como câmera virtual nativa **DroidDeck Camera** (ativada pelo menu da bandeja) — pronta para Zoom, Teams, Meet e OBS — ou como fonte de navegador em `http://localhost:4787/api/webcam/page`. Traz troca de câmera (frontal/traseira) e **filtro de privacidade** (pausa o vídeo exibindo o cartão com a logo do DroidDeck). | — (sem opções) |
 | **Tocando agora** | Capa, faixa e artista do que toca no Windows (Spotify, navegador, players). | Toque alterna play/pause (dá pra desligar no editor) |
-| **Sessões de IA** | Sessões recentes do Claude Code, Codex e OpenCode neste PC: pasta, modelo, tokens e há quanto tempo; a em andamento ganha pontinho verde. | Filtrar por ferramenta |
+| **Sessões de IA** | Sessões recentes do Claude Code, Codex, OpenCode e Antigravity (`agy`) neste PC: pasta, modelo, tokens e há quanto tempo; a em andamento ganha pontinho verde. | Filtrar por ferramenta |
 | **Status do site** | Se o site respondeu, o código HTTP e a latência (ponto verde/vermelho). | Endereço do site |
 | **Calendário** | Os próximos eventos de um calendário .ics público, um por linha com divisórias entre eles. Num botão alto, cada evento mostra também a data (dia e mês no bloco da esquerda, dia da semana e hora na segunda linha) e cabem mais eventos. Vários endereços podem ser juntos, um por linha. No Google Agenda, use o endereço **secreto** em formato iCalendar — o público retorna 404 para agendas privadas. | Endereço do calendário (ICS) |
 | **Calendário do mês** | O mês atual em grade, com hoje destacado; num botão menor (menos de 2×2), mostra o dia de hoje grande. Com um endereço ICS opcional, os dias com eventos ganham um pontinho na grade. | Primeiro dia da semana (segunda ou domingo); mostrar dias de outros meses; endereço do calendário (ICS) opcional. |
@@ -88,14 +88,14 @@ alguns segundos. Limpar as notificações no PC diminui o número.
 
 ## Uso de IA { #ai-usage }
 
-**Uso de IA (Claude, Codex, OpenCode, LiteLLM, FreeLLMAPI)** mostra quanto você usou do Claude
-Code, do Codex ou do OpenCode, e quanto já gastou nos seus gateways LiteLLM/FreeLLMAPI. Escolha a
+**Uso de IA (Claude, Codex, OpenCode, Antigravity, LiteLLM, FreeLLMAPI)** mostra quanto você usou do Claude
+Code, do Codex, do OpenCode ou do Antigravity (`agy`), e quanto já gastou nos seus gateways LiteLLM/FreeLLMAPI. Escolha a
 **Ferramenta** e o que mostrar:
 
 | Mostrar | O que aparece | De onde vem |
 |---|---|---|
-| **Limites do plano** | Uma barra para a janela de **5 horas** e outra para a **semana**, com a porcentagem já usada. Em botão mais alto aparece também quando cada uma zera ("zera 17:40", "zera seg 10:00"). | **Claude**: a mesma consulta que o `/usage` do Claude Code faz, com o login que ele salvou no PC. **Codex**: o último registro de limites que o Codex gravou no PC. **LiteLLM**: o gasto (USD) da chave cadastrada neste PC — no modo **Uso**, só o gasto; no modo **Orçamento**, o gasto contra o teto, com barra. **FreeLLMAPI**: tokens e requisições do mês contra o teto mensal das chaves. |
-| **Tokens** | O total de **hoje** e dos **últimos 7 dias** ("187 mi", "7 dias: 1,1 bi"). | Os registros que a ferramenta grava no PC: `~/.claude/projects` e `~/.codex/sessions`; **OpenCode**: o banco `~/.local/share/opencode/opencode.db`; **FreeLLMAPI**: o acumulado do **mês**, não de hoje/semana. |
+| **Limites do plano** | Uma barra para a janela de **5 horas** e outra para a **semana**, com a porcentagem já usada (no **Antigravity**, escolha entre **Gemini**, **Claude/GPT** ou **Ambos**, exibindo até 4 barras). Em botão mais alto aparece também quando cada uma zera ("zera 17:40", "zera seg 10:00"). | **Claude**: a mesma consulta que o `/usage` do Claude Code faz, com o login que ele salvou no PC. **Codex**: o último registro de limites que o Codex gravou no PC. **Antigravity**: a saída de `agy usage --json` (cache de 5 min). **LiteLLM**: o gasto (USD) da chave cadastrada neste PC — no modo **Uso**, só o gasto; no modo **Orçamento**, o gasto contra o teto, com barra. **FreeLLMAPI**: tokens e requisições do mês contra o teto mensal das chaves. |
+| **Tokens** | O total de **hoje** e dos **últimos 7 dias** ("187 mi", "7 dias: 1,1 bi"). | Os registros que a ferramenta grava no PC: `~/.claude/projects`, `~/.codex/sessions` e `~/.gemini/antigravity-cli/brain/*/transcript.jsonl` (**Antigravity**); **OpenCode**: o banco `~/.local/share/opencode/opencode.db`; **FreeLLMAPI**: o acumulado do **mês**, não de hoje/semana. |
 
 - Os tokens atualizam a cada minuto; os limites do Claude, a cada 5 minutos (a Anthropic recusa consultas
   frequentes e, quando recusa, o botão mantém o último valor e espera mais). As barras mudam de cor como os medidores: verde, laranja acima de 60 %,
@@ -129,8 +129,9 @@ Code, do Codex ou do OpenCode, e quanto já gastou nos seus gateways LiteLLM/Fre
   ganha sua seção, empilhadas (o OpenCode sempre em tokens e o LiteLLM no modo escolhido em
   **Mostrar do LiteLLM**; os demais seguem o modo escolhido). Se uma falhar (ex.: o login do Claude expirou), o erro aparece
   só na seção dela, sem esconder as outras. Botão alto ou largo comporta mais seções.
-- Pastas diferentes: o DroidDeck respeita `CLAUDE_CONFIG_DIR` e `CODEX_HOME`; para o OpenCode,
-  `OPENCODE_DB` (o arquivo do banco) e `XDG_DATA_HOME`.
+- **Antigravity (`agy`)**: no modo **Limites do plano**, o DroidDeck consulta `agy usage --json` a cada 5 minutos e permite escolher a cota (**Gemini**, **Claude/GPT** ou **Ambos**); no modo **Tokens**, soma os turnos `PLANNER_RESPONSE` de `transcript.jsonl` em `~/.gemini/antigravity-cli/brain` (ignorando `transcript_full.jsonl` para não duplicar).
+- Pastas diferentes: o DroidDeck respeita `CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `AGY_HOME` e `AGY_CLI_PATH`; para o OpenCode,
+  `OPENCODE_DB` (o arquivo do banco), `XDG_DATA_HOME` e `OPENCODE_STATE_HOME`.
 
 !!! warning "Consulta não oficial"
     Os limites do Claude vêm de uma consulta interna, a mesma que o Claude Code usa, sem documentação
@@ -138,19 +139,27 @@ Code, do Codex ou do OpenCode, e quanto já gastou nos seus gateways LiteLLM/Fre
 
 ### Aprovar ações de ferramentas de IA { #ai-approvals }
 
-Com o hook/plugin instalado, quando o Claude Code ou o OpenCode pedem permissão para uma
-ferramenta (rodar um comando, editar um arquivo fora do projeto...), o pedido aparece no celular
-— diálogo **Permitir / Negar** (e **Permitir sempre** no OpenCode) — e o botão de sessões ganha um
-selo vermelho com quantos pedidos estão esperando. Sem resposta em 120 segundos, nega; sem nenhum
-celular conectado, nega na hora.
+Quando o Claude Code, o OpenCode ou o Antigravity (`agy`) pedem permissão para uma ferramenta (rodar um
+comando, editar um arquivo...) — ou quando o OpenCode v2.5+ abre uma pergunta interativa de múltipla
+escolha — o pedido aparece no celular (**Permitir / Negar**, **Permitir sempre** no OpenCode ou os
+botões das opções da pergunta), e o botão de sessões ganha um selo vermelho com quantos pedidos estão
+esperando. Se você responder no terminal do PC, o diálogo no celular fecha sozinho.
 
-Para ligar (uma vez só):
+Para ligar:
 
+- **OpenCode v2.5+ (automático)**: não precisa instalar plugin — o DroidDeck lê
+  `~/.local/state/opencode/service.json`, acompanha `/api/event` (SSE) e só intercepta quando há um
+  celular conectado. Para o OpenCode v1.x antigo, ainda há o plugin legado em
+  `scripts/ai-permissions/opencode-permission.js`.
 - **Claude Code**: copie `scripts/ai-permissions/claude-hook.py` do repositório para um lugar
   estável e registre um hook `PermissionRequest` em `~/.claude/settings.json` apontando para ele
-  (o cabeçalho do script traz o trecho completo, com `timeout` 180).
-- **OpenCode**: copie `scripts/ai-permissions/opencode-permission.js` para
-  `~/.config/opencode/plugins/droiddeck-permissions.js` e reinicie o OpenCode.
+  (o cabeçalho do script traz o trecho completo, com `timeout` 180). Sem celular conectado ou sem
+  resposta em 120 s, nega.
+- **Antigravity (`agy` CLI)**: registre `scripts/ai-permissions/agy-hook.py` como hook `PreToolUse`
+  em `~/.gemini/config/hooks.json` (o cabeçalho do script traz o JSON pronto). Por padrão, só pede
+  aprovação no celular para comandos destrutivos/remotos (`git push`, `rm`/`del`, `deploy`, `adb install`,
+  MCPs de escrita), respeita `--dangerously-skip-permissions` automaticamente e, sem celular conectado,
+  devolve `ask` para o terminal perguntar normalmente.
 
 O pedido só entra pelo próprio PC (loopback); responder exige a chave de pareamento, como qualquer
 botão. No modo headless do OpenCode (`opencode run`) o núcleo auto-rejeita sem esperar o celular —

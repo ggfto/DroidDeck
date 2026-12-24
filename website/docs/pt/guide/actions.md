@@ -50,6 +50,7 @@ Chat de voz, a sua live e as ferramentas em volta dela. Cada uma precisa da inte
 |---|---|
 | [Discord](../integrations/discord.md) | Controles de voz e soundboard. |
 | [OBS](../integrations/obs.md) | Cenas, gravação, transmissão e mais. |
+| [Webcam do celular](monitors.md#informacao) | Alterna o filtro de privacidade da câmera do celular (pausa exibindo a logo do DroidDeck). |
 | [Twitch](../integrations/twitch.md) | Marcador, clipe, anúncio, chat, enquete e título. |
 | [YouTube](../integrations/youtube.md) | Chat da live e espectadores. |
 | [Streamer.bot](../integrations/streamerbot.md) | Dispara uma ação do Streamer.bot, com argumentos. |
@@ -83,7 +84,7 @@ Aparelhos na sua rede ou na sua central de casa inteligente.
 | Ação | O que faz |
 |---|---|
 | [Timer, pomodoro e contador](#timer) | Relógio ou contagem ao vivo no botão. |
-| [Abrir perfil](#open-profile-and-back) | Abre outro perfil como uma pasta (no celular). |
+| [Abrir perfil](#open-profile-and-back) | Abre outro perfil (em tela cheia ou popup estilo pasta) ou um painel flutuante de Áudio, Mídia, Câmera ou OBS. |
 | [Voltar](#open-profile-and-back) | Sai de uma pasta (no celular). |
 
 ## Atalho de teclado { #hotkey }
@@ -136,8 +137,13 @@ Defina uma **cor ativa** para o botão acender enquanto o alvo estiver silenciad
 
 ## Abrir perfil e voltar { #open-profile-and-back }
 
-**Abrir perfil** mostra outro perfil por cima do atual, como uma pasta. Dá para aninhar pastas.
-**Voltar** fecha a pasta atual; a seta da barra de título faz o mesmo. As duas ações rodam só no celular.
+**Abrir perfil** pode funcionar de dois jeitos:
+
+- **Pasta popup (estilo Android):** mostra uma prévia 2×2 no botão e abre um painel flutuante por cima
+  da grade — seja com os botões de outro perfil ou com controles prontos de **Áudio e volumes de apps**,
+  **Mídia**, **Câmera** ou **OBS** (veja [Pastas popup](profiles.md#popup-folders)).
+- **Pasta em tela cheia:** abre outro perfil ocupando a tela inteira; **Voltar** fecha a pasta atual
+  (a seta da barra de título faz o mesmo). Dá para aninhar pastas. As duas ações rodam no celular/navegador.
 
 ## Timer, pomodoro e contador { #timer }
 
@@ -256,8 +262,9 @@ Em **Tamanho**, no editor, **Largura (casas)** e **Altura (casas)** fazem um bot
 casas: um botão de mudo grande, um [controle deslizante](monitors.md#volume-slider) alto, um
 relógio largo. A posição do botão é a casa do canto superior esquerdo.
 
-Um botão grande nunca cobre outros botões: ele para onde houver outro botão e é cortado na borda da
-grade. Para abrir espaço, mova os vizinhos antes.
+Um botão grande nunca cobre outros botões: se você arrastar outro botão sobre um dos quadrantes dele,
+o botão grande **se deforma em memória** (formato em L) cedendo aquela casa, e volta ao retângulo
+original assim que o vizinho sair de lá. Na borda da grade ele é cortado automaticamente.
 
 ## Toque longo e toque duplo { #gestures }
 

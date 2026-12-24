@@ -53,7 +53,7 @@ talks to it over your local network.
 | 🪟 **Windows** | Switch the default audio device (headphones ↔ speakers), lock, sleep, turn the screen off. |
 | ⏱️ **Timers** | Countdown, stopwatch, pomodoro and counters with a live clock on the button. |
 | 🎮 **Steam** | Pick an installed game and the button gets its cover; tap to launch it. |
-| 🗂️ **Profiles** | Folders, long-press and double-tap actions, automatic switching by the focused app, `.droiddeck` backups, and an offline copy of the deck on the phone. |
+| 🗂️ **Profiles & popup folders** | Android-style **popup folders** with a live 2×2 preview (link to a profile, or open ready-made **Audio/apps**, **Media**, **Camera** and **OBS** popups), classic folders, long-press and double-tap actions, automatic switching by focused app, `.droiddeck` backups and offline mode. |
 | 🔊 **Audio mixer** | Mute apps, change device volume, toggle the mic. The phone also has a full per-app mixer. |
 | ⏯️ **Media** | Play/pause, next, previous for whatever is playing in Windows (Spotify, browser, players). |
 | 📊 **Live monitors** | CPU, GPU, RAM, disk, battery, ping and network gauges that update every second; website status monitor (HTTP code & latency). |
@@ -64,9 +64,9 @@ talks to it over your local network.
 | 🎧 **Spotify** | Player, like, shuffle, playlists and the album cover on the button (Premium). |
 | 📡 **Twitch & YouTube** | Markers, clips, ads, polls and chat; live status and viewers. |
 | 🔁 **Two states & info** | Toggle buttons with their own icon and label; digital & analog clock, monthly calendar and multi-ICS agenda, weather, now playing, notes, RSS feeds, photo frame, Windows notifications, command output and URL values on a button; record macros from the keyboard. |
-| 🖱️ **Phone as PC tool** | Use a deck tile as a **trackpad**, **voice dictation** mic or **phone webcam** (streamed to OBS/browser). |
-| 🧠 **AI tools** | Track usage across AI providers (OpenCode, LiteLLM, etc.) and monitor live AI sessions with one-tap permission approvals from the phone. |
-| 🎚️ **Sliders & big buttons** | Volume sliders for the PC, the mic or one app; buttons that span several cells; animated GIF icons. |
+| 🖱️ **Phone as PC tool** | Use a deck tile as a **trackpad**, **voice dictation** mic or **phone webcam** — native Windows virtual camera (`DroidDeck Camera`, Media Foundation + DirectShow), low-latency binary WebSocket streaming (Android & browser) and a one-tap **privacy filter**. |
+| 🧠 **AI tools** | Track plan quotas & tokens across **Claude Code, Codex, OpenCode, Antigravity (`agy`), LiteLLM and FreeLLMAPI**, monitor live AI sessions, and approve tool prompts/forms from the phone (native OpenCode v2.5+ watcher + Claude Code & `agy` hooks). |
+| 🎚️ **Sliders & big buttons** | Volume sliders for the PC, the mic or one app; multi-cell buttons that **deform around other tiles in memory** (L-shapes); animated GIF icons. |
 | 🤖 **Automations** | Press a button by itself at a set time, when an app opens or closes, or when the PC wakes up. |
 | 📥 **Import & share** | Import Elgato Stream Deck profiles, share a profile by link or QR, start from the [profile gallery](https://me.gf2.in/DroidDeck/gallery/). |
 | 🖥️ **Several PCs** | Pair one phone with more than one PC and switch from the deck's top bar. |

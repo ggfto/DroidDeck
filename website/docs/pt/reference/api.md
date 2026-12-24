@@ -138,7 +138,8 @@ casa do canto superior esquerdo).
 
 | Método | Caminho | Descrição |
 |---|---|---|
-| POST | `/api/webcam/frame` | Publica um quadro JPEG da câmera do celular (corpo binário). `GET /api/webcam/latest.jpg`, `/api/webcam/stream.mjpg` (MJPEG) e `/api/webcam/page` (página para fonte de navegador) servem o último quadro — leitura local ou com `?access_token=`. |
+| GET / POST | `/api/webcam/ws`, `/api/webcam/frame`, `/api/webcam/privacy` | WebSocket binário (`/api/webcam/ws`, JPEG ou envelope `DDW`+flags) e HTTP (`/api/webcam/frame`) para publicar quadros da câmera do celular; `POST /api/webcam/privacy?enabled=true\|false` alterna o filtro de privacidade. `GET /api/webcam/status`, `/api/webcam/latest.jpg`, `/api/webcam/stream.mjpg` (MJPEG) e `/api/webcam/page` servem o estado e o último quadro — leitura local ou com `?access_token=`. |
+| GET / POST | `/api/webcam/virtual-camera`, `.../install`, `.../uninstall` | Status da câmera virtual nativa no Windows (`DroidDeck Camera`, Media Foundation + DirectShow). Instalar e remover só funcionam a partir do próprio PC (`403` fora dele). |
 | POST | `/api/input/move`, `/api/input/click`, `/api/input/type` | Entrada do celular: mover o mouse (`dx`, `dy`), clicar (`button`: `left`/`right`) e digitar texto (`text`) no app em foco. Usado pelo trackpad e pelo ditado por voz. |
 | GET | `/api/slider?target=…` | Controle deslizante: `{volume, mute, label, max, text}` atual. `target`: `output`, `input`, `app` (`app`), `obs` (`inputName`), `discord_user` (`userId`), `monitor`, `media`, `tuya` (`deviceId`), `homeassistant` (`entityId`), `hue` (`hueTarget`, `id`), `govee` (`ip`), `keylight` (`host`). `max` é 100, exceto Discord (200) e música (duração em segundos). `404` quando o alvo não existe no momento; `503 {error}` quando a integração não responde. |
 | PUT | `/api/slider` | `{target, app, params, volume}` (0 até `max`). Devolve o estado novo. |
@@ -459,15 +460,15 @@ mensagens de erro vêm em inglês.
 | Método | Caminho | Descrição |
 |---|---|---|
 | GET | `/api/system/processes` | Processos para a ação de encerrar: `[{pid, name, memMb, cpuSeconds, value, label}]` (maiores primeiro, até 30). |
-| POST | `/api/ai-permissions/request` | Pede uma aprovação e espera a decisão (até 120 s). Só do próprio PC (loopback com host local), sem chave: quem chama é o hook/plugin local. Corpo `{provider, tool, summary}`; devolve `{decision}` (`allow`/`deny`/`always`). Sem cliente conectado, nega na hora. |
-| POST | `/api/ai-permissions/{id}/respond` | Responde um pedido pelo id (chave de pareamento, como o resto). Corpo `{decision}`. `404` se não houver pedido esperando. |
-| GET | `/api/ai-permissions/pending` | `{items: [{id, provider, tool, summary, createdAt}]}`: pedidos esperando resposta. |
+| POST | `/api/ai-permissions/request` | Pede uma aprovação e espera a decisão (até 120 s). Só do próprio PC (loopback com host local), sem chave: quem chama é o hook/plugin local. Corpo `{provider, tool, summary, fallbackOnNoClient?}`; devolve `{decision}` (`allow`/`deny`/`always`, ou `no_client` quando `fallbackOnNoClient: true` e não há cliente conectado). |
+| POST | `/api/ai-permissions/{id}/respond` | Responde um pedido pelo id (chave de pareamento, como o resto). Corpo `{decision}` (`allow`/`deny`/`always` ou o valor de uma opção em perguntas de escolha). `404` se não houver pedido esperando. |
+| GET | `/api/ai-permissions/pending` | `{items: [{id, provider, tool, summary, createdAt, options?}]}`: pedidos esperando resposta (`options`: `[{value, label}]` para perguntas interativas). |
 
 ## Hub SignalR: `/deckHub` { #signalr-hub }
 
 Conecte com `?access_token=<key>`. O hub só envia eventos; os comandos passam pelo REST. A exceção é
 `SetLanguage("en")`, que troca o idioma dos textos que o PC monta (erros dos botões de informação).
-O idioma inicial vem de `?lang=pt|en|es` ou, sem ele, do `Accept-Language`.
+O idioma inicial vem de `?lang=pt|en|es|hi` ou, sem ele, do `Accept-Language`.
 
 | Evento | Payload |
 |---|---|
@@ -494,8 +495,9 @@ O idioma inicial vem de `?lang=pt|en|es` ou, sem ele, do `Accept-Language`.
 | `ReceivePluginState`, `ReceivePluginLook`, `ReceivePluginFeedback` | Experimental, veja [visual ao vivo dos plugins](#plugin-look) |
 | `ReceivePluginProfile` | Experimental: `{plugin, profileId}`. Um plugin pediu para abrir um [perfil dele](../guide/plugins.md#bundled-profiles); `profileId` nulo = voltar ao que estava aberto, só se a última troca veio desse plugin |
 | `ReceiveHomeAssistantState` | `{connected, entities: {id: {state, name, unit, brightness, color}}}`: entidades usadas nos botões |
-| `ReceiveAiPermission` | `{id, provider, tool, summary, createdAt}`: pedido de aprovação de IA esperando resposta |
+| `ReceiveAiPermission` | `{id, provider, tool, summary, createdAt, options?}`: pedido de aprovação ou pergunta de IA esperando resposta |
 | `ReceiveAiPermissionResolved` | `{id, decision}` |
+| `ReceiveWebcamState` | `{privacy}`: estado do filtro de privacidade da câmera do celular |
 | `ReceiveSpotifyState` | `{connected, account, playing, track, artist, liked, shuffle, repeat, volume, device, coverBase64}` |
 | `ReceiveTwitchState`, `ReceiveYouTubeState` | `{connected, account, live, viewers, title}` |
 

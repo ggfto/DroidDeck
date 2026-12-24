@@ -1,11 +1,40 @@
 # Profiles
 
 A **profile** is a page of buttons. On the phone, swipe sideways to switch profiles; the app opens on
-the last profile you used. An **Open profile** button shows another profile as a folder (see
+the last profile you used. An **Open profile** button can open another profile full screen or as an
+**Android-style popup folder** over the grid (see [Popup folders](#popup-folders) and
 [Buttons & actions](actions.md#open-profile-and-back)), and Android's **Back** closes the folder.
 
 The **Profile** button, the sliders icon in the deck's top bar, opens the profile's name and
 automatic switching. In the PC configurator the same dialog opens from the pencil above the grid.
+
+## Popup folders (Android style) { #popup-folders }
+
+Inside the **Open profile** action, pick the **Folder contents** to turn any button into a floating
+panel over the grid (tap outside or `×` to dismiss):
+
+- **Button folder (profile):** links to any existing profile. With **Open as popup (folder style)**
+  turned on, the tile shows a **2×2 preview** of the first four buttons inside that folder (colours and
+  icons) and opens them in a floating grid — no **Back** button needed. Choose whether the popup closes
+  automatically after tapping a button or stays open for multiple taps, plus a header button to expand
+  the folder full screen.
+- **Audio and app volumes:** opens Windows output and input devices already expanded with master
+  volume, mute and per-app sliders (with an optional filter for All, Outputs only or Inputs only).
+- **Media (now playing):** shows live album art, track/artist, transport controls (previous, play/pause,
+  next, stop) and the primary output + per-app volumes.
+- **Camera controls:** live phone camera preview, FPS, `DroidDeck Camera` virtual camera status,
+  start/stop streaming, switch front/back lens and toggle the privacy filter.
+- **OBS controls:** scenes (highlighting Program/Preview), record, pause recording, stream, virtual
+  camera, replay buffer and save replay — plus a connect button when OBS is disconnected.
+
+Existing **Open profile** buttons without the popup option keep opening full screen as before.
+
+## Deformable big buttons { #deformable-buttons }
+
+Multi-cell buttons (such as `2×2` or `3×2`) automatically yield a cell when you drag another button
+onto one of their quadrants — taking an L-shape (or the remaining contiguous region) **in memory only**,
+without altering the big button's saved size. As soon as the overlapping button moves out or is removed,
+the big button automatically restores its original rectangle.
 
 ## Switch profile with the focused app { #auto-switch }
 

@@ -49,6 +49,7 @@ Voice chat, your stream and the tools around it. Each one needs its integration 
 |---|---|
 | [Discord](../integrations/discord.md) | Voice controls and soundboard. |
 | [OBS](../integrations/obs.md) | Scenes, recording, streaming and more. |
+| [Phone webcam](monitors.md#information) | Toggles the phone camera privacy filter (pauses video showing the DroidDeck card). |
 | [Twitch](../integrations/twitch.md) | Marker, clip, ad, chat, poll and title. |
 | [YouTube](../integrations/youtube.md) | Live chat and viewers. |
 | [Streamer.bot](../integrations/streamerbot.md) | Runs a Streamer.bot action, with arguments. |
@@ -82,7 +83,7 @@ Devices on your network or in your smart-home hub.
 | Action | What it does |
 |---|---|
 | [Timer, pomodoro & counter](#timer) | A live clock or count on the button. |
-| [Open profile](#open-profile-and-back) | Opens another profile as a folder (on the phone). |
+| [Open profile](#open-profile-and-back) | Opens another profile (full screen or Android-style popup folder) or a floating Audio, Media, Camera or OBS panel. |
 | [Back](#open-profile-and-back) | Returns from a folder (on the phone). |
 
 ## Keyboard shortcut { #hotkey }
@@ -134,9 +135,13 @@ Set an **active colour** to light the button up while the target is muted.
 
 ## Open profile and back { #open-profile-and-back }
 
-**Open profile** shows another profile on top of the current one, like a folder. Folders can be
-nested. **Back** closes the current folder; the title-bar arrow does the same. Both actions run on
-the phone only.
+**Open profile** works in two ways:
+
+- **Popup folder (Android style):** shows a 2×2 preview on the tile and opens a floating panel over the
+  grid — either another profile's buttons or built-in **Audio & app volumes**, **Media**, **Camera** or
+  **OBS** controls (see [Popup folders](profiles.md#popup-folders)).
+- **Full-screen folder:** opens another profile across the whole screen; **Back** closes the current
+  folder (the title-bar arrow does the same). Folders can be nested. Both actions run on the phone/browser.
 
 ## Timer, pomodoro & counter { #timer }
 
@@ -254,8 +259,9 @@ Under **Size** in the editor, **Width (cells)** and **Height (cells)** make a bu
 cells: a big mute button, a tall [slider](monitors.md#volume-slider), a wide clock. The
 button's position is its top-left cell.
 
-A large button never covers other buttons: it stops where another button is, and it's cut at the edge
-of the grid. To make room, move the neighbours first.
+A large button never covers other buttons: if you drag another button onto one of its cells, the big
+button **deforms in memory** (L-shape) yielding that cell, and restores its original rectangle as soon
+as the overlapping button moves away. At the edge of the grid it is clipped automatically.
 
 ## Long press and double tap { #gestures }
 

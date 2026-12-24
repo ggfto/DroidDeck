@@ -1,11 +1,43 @@
 # Perfis
 
 Um **perfil** é uma página de botões. No celular, arraste para os lados para trocar de perfil; o app
-abre no último perfil que você usou. Um botão **Abrir perfil** mostra outro perfil como uma pasta
-(veja [Botões e ações](actions.md#open-profile-and-back)), e o **Voltar** do Android fecha a pasta.
+abre no último perfil que você usou. Um botão **Abrir perfil** pode abrir outro perfil em tela cheia
+ou como uma **pasta popup estilo Android** por cima da grade (veja [Pastas popup](#popup-folders) e
+[Botões e ações](actions.md#open-profile-and-back)), e o **Voltar** do Android fecha a pasta.
 
 O botão **Perfil** (ícone de ajustes) na barra do deck abre o nome e a troca automática do perfil.
 No configurador do PC, o mesmo diálogo abre pelo lápis no topo da grade.
+
+## Pastas popup (estilo Android) { #popup-folders }
+
+Dentro da ação **Abrir perfil**, você pode escolher o **Conteúdo da pasta** para transformar qualquer
+botão numa pasta flutuante por cima da grade (fecha tocando fora ou pelo botão `×`):
+
+- **Pasta de botões (perfil):** aponta para qualquer perfil existente. Com **Abrir como popup (estilo
+  pasta)** ligado, o botão fechado na grade mostra a **prévia 2×2** dos quatro primeiros botões daquela
+  pasta (cores e ícones) e, ao tocar, abre os botões num painel flutuante — sem precisar de botão
+  **Voltar**. Dá para escolher se o popup fecha sozinho após tocar num botão ou permanece aberto para
+  vários toques, além de ter um botão no topo para expandir a pasta em tela cheia.
+- **Áudio e volumes de apps:** abre os dispositivos de saída e entrada do Windows já expandidos com
+  volume geral, mudo e o slider individual de cada app tocando som (com filtro opcional para mostrar
+  todos, só saídas ou só entradas).
+- **Mídia (tocando agora):** mostra capa, faixa/artista ao vivo, controles de reprodução (anterior,
+  play/pause, próxima, parar) e o volume do dispositivo principal e dos apps.
+- **Controles da câmera:** preview ao vivo da câmera do celular, FPS, status da câmera virtual
+  `DroidDeck Camera`, ligar/desligar transmissão, trocar câmera (frontal/traseira) e ativar/desativar
+  o filtro de privacidade.
+- **Controles do OBS:** cenas (com destaque de Programa/Preview), gravar, pausar gravação, ao vivo,
+  câmera virtual, replay buffer e salvar replay — além do botão para conectar ao OBS.
+
+Botões **Abrir perfil** antigos (sem a opção de popup marcada) continuam abrindo o perfil em tela
+cheia como antes.
+
+## Botões grandes deformáveis { #deformable-buttons }
+
+Botões que ocupam mais de uma casa (como `2×2` ou `3×2`) cedem automaticamente o quadrante quando você
+arrasta outro botão por cima de uma das casas deles — assumindo formato em L (ou o recorte contíguo que
+sobrar) **apenas em memória**, sem alterar o tamanho salvo do botão grande. Assim que o botão de cima
+for movido ou removido, o botão grande volta sozinho ao retângulo original.
 
 ## Trocar de perfil pelo app em foco { #auto-switch }
 

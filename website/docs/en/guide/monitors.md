@@ -49,9 +49,9 @@ Gauges change colour with load: **green** up to 60 %, **orange** above 60 %, **r
 | **Webcam** | One frame at a time from a camera: HTTP snapshot, RTSP through ffmpeg on the PC, or an OBS source/scene (with OBS open and connected). | OBS source (optional), camera address; refresh every (seconds). |
 | **Trackpad** | Dragging your finger moves the PC's mouse; the buttons below are left and right click. | — (no options) |
 | **Voice dictation** | Speak into the phone's microphone and the text gets typed into the focused app on the PC. | — (no options) |
-| **Phone camera** | Streams this phone's camera to the PC (tap the icon to start/stop). In OBS it shows up as a browser source at `http://localhost:4787/api/webcam/page`. | — (no options) |
+| **Phone camera** | Streams this phone's camera (or a browser camera over HTTPS/`localhost`) to the PC over a low-latency binary WebSocket (24–30 FPS). On Windows it can register as a native virtual camera **DroidDeck Camera** (from the tray menu) — ready for Zoom, Teams, Meet and OBS — or as an OBS browser source at `http://localhost:4787/api/webcam/page`. Includes front/back lens switching and a **privacy filter** (pauses video showing a DroidDeck card). | — (no options) |
 | **Now playing** | Cover, track and artist of what's playing in Windows (Spotify, browser, players). | Tap toggles play/pause (can be turned off in the editor) |
-| **AI sessions** | Recent Claude Code, Codex and OpenCode sessions on this PC: folder, model, tokens and how long ago; the running one gets a green dot. | Filter by tool |
+| **AI sessions** | Recent Claude Code, Codex, OpenCode and Antigravity (`agy`) sessions on this PC: folder, model, tokens and how long ago; the running one gets a green dot. | Filter by tool |
 | **Site status** | Whether the site answered, the HTTP code and latency (green/red dot). | Site address |
 | **Calendar** | Upcoming events from a public .ics calendar, one per row with dividers between them. On a tall button, each event also shows its date (day and month in the left block, weekday and time on the second line) and more events fit. Several addresses can be combined, one per line. For Google Calendar, use the **secret** iCalendar-format address — the public one returns 404 for private calendars. | Calendar address (ICS) |
 | **Month calendar** | The current month as a grid, with today highlighted; on a smaller button (under 2×2), it shows today's date big instead. With an optional ICS address, days with events get a little dot on the grid. | First day of the week (Monday or Sunday); show days from other months; optional calendar address (ICS). |
@@ -87,14 +87,14 @@ seconds. Clearing notifications on the PC lowers the number.
 
 ## AI usage { #ai-usage }
 
-**AI usage (Claude, Codex, OpenCode, LiteLLM, FreeLLMAPI)** shows how much of Claude Code, Codex
-or OpenCode you've used, and how much you've spent on your own LiteLLM/FreeLLMAPI gateways. Pick
+**AI usage (Claude, Codex, OpenCode, Antigravity, LiteLLM, FreeLLMAPI)** shows how much of Claude Code, Codex,
+OpenCode or Antigravity (`agy`) you've used, and how much you've spent on your own LiteLLM/FreeLLMAPI gateways. Pick
 the **Tool** and what to show:
 
 | Show | What appears | Where it comes from |
 |---|---|---|
-| **Plan limits** | One bar for the **5-hour** window and one for the **week**, with the percentage used. A taller button also shows when each one resets ("resets 17:40", "resets Mon 10:00"). | **Claude**: the same query Claude Code's `/usage` makes, with the login it saved on the PC. **Codex**: the latest limits Codex logged on the PC. **LiteLLM**: the spend (USD) of the key saved on this PC — in **Usage** mode, just the spend; in **Budget** mode, the spend against the cap, with a bar. **FreeLLMAPI**: this month's tokens/requests against the keys' monthly caps. |
-| **Tokens** | The total for **today** and the **last 7 days** ("187M", "7 days: 1.1B"). | The logs the tool keeps on the PC: `~/.claude/projects` and `~/.codex/sessions`; **OpenCode**: its database at `~/.local/share/opencode/opencode.db`; **FreeLLMAPI**: the **month** total, not today/last 7 days. |
+| **Plan limits** | One bar for the **5-hour** window and one for the **week**, with the percentage used (for **Antigravity**, pick **Gemini**, **Claude/GPT** or **Both**, showing up to 4 bars). A taller button also shows when each one resets ("resets 17:40", "resets Mon 10:00"). | **Claude**: the same query Claude Code's `/usage` makes, with the login it saved on the PC. **Codex**: the latest limits Codex logged on the PC. **Antigravity**: output of `agy usage --json` (5-minute cache). **LiteLLM**: the spend (USD) of the key saved on this PC — in **Usage** mode, just the spend; in **Budget** mode, the spend against the cap, with a bar. **FreeLLMAPI**: this month's tokens/requests against the keys' monthly caps. |
+| **Tokens** | The total for **today** and the **last 7 days** ("187M", "7 days: 1.1B"). | The logs the tool keeps on the PC: `~/.claude/projects`, `~/.codex/sessions` and `~/.gemini/antigravity-cli/brain/*/transcript.jsonl` (**Antigravity**); **OpenCode**: its database at `~/.local/share/opencode/opencode.db`; **FreeLLMAPI**: the **month** total, not today/last 7 days. |
 
 - Tokens update every minute; Claude's limits every 5 minutes (Anthropic refuses frequent queries, and
   when it does the button keeps the last value and waits longer). The bars change color like the gauges: green, orange above 60 %, red above 85 %.
@@ -127,8 +127,9 @@ the **Tool** and what to show:
   stacked (OpenCode always shows tokens and LiteLLM in the mode chosen under **Show from
   LiteLLM**; the others follow the chosen mode). If one fails (e.g. the Claude login expired), the error appears in its section
   only, without hiding the others. A tall or wide button fits more sections.
-- Different folders: DroidDeck honors `CLAUDE_CONFIG_DIR` and `CODEX_HOME`; for OpenCode,
-  `OPENCODE_DB` (the database file) and `XDG_DATA_HOME`.
+- **Antigravity (`agy`)**: in **Plan limits** mode, DroidDeck runs `agy usage --json` every 5 minutes and lets you pick the quota group (**Gemini**, **Claude/GPT** or **Both**); in **Tokens** mode, it sums `PLANNER_RESPONSE` turns from `transcript.jsonl` under `~/.gemini/antigravity-cli/brain` (skipping `transcript_full.jsonl` to avoid double-counting).
+- Different folders: DroidDeck honors `CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `AGY_HOME` and `AGY_CLI_PATH`; for OpenCode,
+  `OPENCODE_DB` (the database file), `XDG_DATA_HOME` and `OPENCODE_STATE_HOME`.
 
 !!! warning "Unofficial query"
     Claude's limits come from an internal query, the same one Claude Code uses, with no public
@@ -136,19 +137,27 @@ the **Tool** and what to show:
 
 ### Approving AI tool actions { #ai-approvals }
 
-With the hook/plugin installed, when Claude Code or OpenCode asks for permission for a tool
-(running a command, editing a file outside the project...), the request shows up on the phone —
-a **Allow / Deny** dialog (plus **Always allow** on OpenCode) — and the sessions button gains a
-red badge with how many requests are waiting. No answer in 120 seconds means denied; with no
-phone connected, it denies right away.
+When Claude Code, OpenCode or Antigravity (`agy`) asks permission for a tool (running a command,
+editing a file...) — or when OpenCode v2.5+ opens an interactive multiple-choice question — the
+prompt shows up on the phone (**Allow / Deny**, **Always allow** on OpenCode, or the question's
+option buttons) and the sessions button gets a red badge with how many requests are waiting. If you
+answer in the PC terminal instead, the dialog on the phone closes automatically.
 
-To turn it on (once):
+To turn it on:
 
+- **OpenCode v2.5+ (automatic)**: no plugin required — DroidDeck reads
+  `~/.local/state/opencode/service.json`, subscribes to `/api/event` (SSE) and only intercepts while a
+  phone is connected. For legacy OpenCode v1.x, `scripts/ai-permissions/opencode-permission.js` is still
+  provided.
 - **Claude Code**: copy `scripts/ai-permissions/claude-hook.py` from the repository somewhere
   stable and register a `PermissionRequest` hook in `~/.claude/settings.json` pointing to it
-  (the script header has the full snippet, with `timeout` 180).
-- **OpenCode**: copy `scripts/ai-permissions/opencode-permission.js` to
-  `~/.config/opencode/plugins/droiddeck-permissions.js` and restart OpenCode.
+  (the script header has the full snippet, with `timeout` 180). With no phone connected or no answer in
+  120 s, it denies.
+- **Antigravity (`agy` CLI)**: register `scripts/ai-permissions/agy-hook.py` as a `PreToolUse` hook in
+  `~/.gemini/config/hooks.json` (the script header includes the ready-to-paste JSON). By default it only
+  prompts on the phone for destructive/remote commands (`git push`, `rm`/`del`, `deploy`, `adb install`,
+  mutating MCP tools), automatically honors `--dangerously-skip-permissions`, and returns `ask` when no
+  phone is connected so the terminal prompt works normally.
 
 Requests only come in from this PC itself (loopback); answering requires the pairing key, like
 any button. In OpenCode's headless mode (`opencode run`) the core auto-rejects without waiting
