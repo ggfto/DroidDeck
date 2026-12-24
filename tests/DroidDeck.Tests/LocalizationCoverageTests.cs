@@ -125,12 +125,12 @@ namespace DroidDeck.Tests
         {
             Assert.NotEmpty(Code.Value.Translated);
             var missing = Code.Value.Translated
-                .Where(kv => !L.Has(kv.Key, "en") || !L.Has(kv.Key, "es"))
+                .Where(kv => !L.Has(kv.Key, "en") || !L.Has(kv.Key, "es") || !L.Has(kv.Key, "hi"))
                 .Select(kv => $"{kv.Value}  \"{kv.Key}\"")
                 .OrderBy(x => x)
                 .ToList();
             Assert.True(missing.Count == 0,
-                "Sem tradução em app/assets/i18n/en.json ou es.json:\n" + string.Join("\n", missing));
+                "Sem tradução em app/assets/i18n/en.json, es.json ou hi.json:\n" + string.Join("\n", missing));
         }
 
         [Fact]

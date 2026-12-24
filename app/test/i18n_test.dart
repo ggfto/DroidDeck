@@ -58,9 +58,25 @@ void main() {
   });
 
   test('sem tradução no idioma, sai em inglês', () {
-    AppLanguage.choice.value = 'hi';
-    final untranslated = en.keys.firstWhere((k) => !AppLanguage.stringsOf('hi').containsKey(k));
-    expect(tr(untranslated), en[untranslated]);
+    final snapshot = {
+      for (final l in AppLanguage.available)
+        l.code: <String, dynamic>{
+          '@language': l.name,
+          '@decimal': l.decimal,
+          ...AppLanguage.stringsOf(l.code),
+        },
+    };
+    try {
+      AppLanguage.install({
+        ...snapshot,
+        'zz': {'@language': 'Parcial', 'Salvar': 'SalvaZ'},
+      });
+      AppLanguage.choice.value = 'zz';
+      expect(tr('Salvar'), 'SalvaZ');
+      expect(tr('Cancelar'), en['Cancelar']);
+    } finally {
+      AppLanguage.install(snapshot);
+    }
   });
 
   test('idioma sem arquivo cai no inglês', () {
@@ -90,18 +106,24 @@ void main() {
     expect(decimalText('1.5'), '1.5');
   });
 
-  test('todo texto do app tem inglês e espanhol', () {
+  test('todo texto do app tem inglês, espanhol e hindi', () {
+    final hi = AppLanguage.stringsOf('hi');
     final keys = _literalKeys();
     expect(keys.length, greaterThan(300));
     final missing = keys.where((k) => !en.containsKey(k)).toList()..sort();
     expect(missing, isEmpty, reason: 'sem inglês em assets/i18n/en.json: $missing');
     final noEs = keys.where((k) => !es.containsKey(k)).toList()..sort();
     expect(noEs, isEmpty, reason: 'sem espanhol em assets/i18n/es.json: $noEs');
+    final noHi = keys.where((k) => !hi.containsKey(k)).toList()..sort();
+    expect(noHi, isEmpty, reason: 'sem hindi em assets/i18n/hi.json: $noHi');
   });
 
-  test('inglês e espanhol têm as mesmas chaves', () {
+  test('inglês, espanhol e hindi têm as mesmas chaves', () {
+    final hi = AppLanguage.stringsOf('hi');
     expect(en.keys.where((k) => !es.containsKey(k)).toList(), isEmpty);
     expect(es.keys.where((k) => !en.containsKey(k)).toList(), isEmpty);
+    expect(en.keys.where((k) => !hi.containsKey(k)).toList(), isEmpty);
+    expect(hi.keys.where((k) => !en.containsKey(k)).toList(), isEmpty);
   });
 
   test('nenhum idioma traduz chave que o inglês não tem', () {

@@ -104,8 +104,14 @@ namespace DroidDeck.Tests
         {
             var en = L.StringsOf("en");
             var hi = L.StringsOf("hi");
-            var untranslated = en.Keys.First(k => !hi.ContainsKey(k));
-            Assert.Equal(en[untranslated], new L.Text(untranslated).In("hi"));
+            // Idioma sem catálogo (ou sem a chave) cai no inglês.
+            Assert.Equal(en["Salvar"], new L.Text("Salvar").In("xx"));
+            var partial = L.Languages.FirstOrDefault(l => l != "pt" && en.Keys.Any(k => !L.StringsOf(l).ContainsKey(k)));
+            if (partial != null)
+            {
+                var untranslated = en.Keys.First(k => !L.StringsOf(partial).ContainsKey(k));
+                Assert.Equal(en[untranslated], new L.Text(untranslated).In(partial));
+            }
             Assert.Equal(hi["Salvar"], new L.Text("Salvar").In("hi"));
         }
 
@@ -113,9 +119,12 @@ namespace DroidDeck.Tests
         public void Espanhol_TemTodaChaveDoIngles_ComOsMesmosPlaceholders()
         {
             var en = L.StringsOf("en");
-            var es = L.StringsOf("es");
-            Assert.Empty(en.Keys.Except(es.Keys));
-            Assert.Empty(es.Keys.Except(en.Keys));
+            foreach (var code in new[] { "es", "hi" })
+            {
+                var lang = L.StringsOf(code);
+                Assert.Empty(en.Keys.Except(lang.Keys));
+                Assert.Empty(lang.Keys.Except(en.Keys));
+            }
             var placeholder = new Regex(@"\{(\w+)\}");
             foreach (var language in L.Languages)
                 foreach (var (pt, text) in L.StringsOf(language))
