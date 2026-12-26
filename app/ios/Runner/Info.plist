@@ -47,5 +47,19 @@
 	<true/>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
+	<key>NSCameraUsageDescription</key>
+	<string>DroidDeck uses the camera to scan the pairing QR code and as a webcam for your PC.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>DroidDeck uses the microphone for voice dictation and the phone webcam.</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>DroidDeck connects to the DroidDeck app on your PC over your local network.</string>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_droiddeck._tcp</string>
+	</array>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>audio</string>
+	</array>
 </dict>
 </plist>

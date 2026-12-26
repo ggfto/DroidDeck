@@ -1,5 +1,7 @@
 {
-  "branches": ["main"],
+  "branches": [
+    "main"
+  ],
   "plugins": [
     "@semantic-release/commit-analyzer",
     "@semantic-release/release-notes-generator",
@@ -10,20 +12,55 @@
         "successComment": false,
         "failComment": false,
         "assets": [
-          { "path": "dist/velopack/DroidDeck-Setup.exe", "label": "1. Windows app: installer (updates itself)" },
-          { "path": "dist/DroidDeck-win-x64.zip", "label": "1. Windows app: portable .zip (no installer)" },
-          { "path": "dist/velopack/*.nupkg" },
-          { "path": "dist/velopack/releases.win.json" },
-          { "path": "dist/velopack/assets.win.json" },
-          { "path": "dist/velopack/RELEASES" },
-          { "path": "dist/DroidDeck.apk", "label": "2. Android app (.apk)" }
+          {
+            "path": "dist/velopack/DroidDeck-Setup.exe",
+            "label": "1. Windows app: installer (updates itself)"
+          },
+          {
+            "path": "dist/DroidDeck-win-x64.zip",
+            "label": "1. Windows app: portable .zip (no installer)"
+          },
+          {
+            "path": "dist/DroidDeck-linux-x64.tar.gz",
+            "label": "1. Linux app: portable .tar.gz"
+          },
+          {
+            "path": "dist/DroidDeck-osx-arm64.tar.gz",
+            "label": "1. macOS app (Apple Silicon): portable .tar.gz"
+          },
+          {
+            "path": "dist/DroidDeck-osx-x64.tar.gz",
+            "label": "1. macOS app (Intel): portable .tar.gz"
+          },
+          {
+            "path": "dist/velopack/*.nupkg"
+          },
+          {
+            "path": "dist/velopack/releases.win.json"
+          },
+          {
+            "path": "dist/velopack/assets.win.json"
+          },
+          {
+            "path": "dist/velopack/RELEASES"
+          },
+          {
+            "path": "dist/DroidDeck.apk",
+            "label": "2. Android app (.apk)"
+          },
+          {
+            "path": "dist/DroidDeck.ipa",
+            "label": "2. iOS app (.ipa, unsigned — sideload with AltStore/SideStore)"
+          }
         ]
       }
     ],
     [
       "@semantic-release/git",
       {
-        "assets": ["CHANGELOG.md"],
+        "assets": [
+          "CHANGELOG.md"
+        ],
         "message": "chore(release): ${nextRelease.version} [skip ci]"
       }
     ]
