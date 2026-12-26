@@ -17,6 +17,19 @@ namespace DroidDeck.Integrations
         void SetMacroButton(int button, float value);
     }
 
+    /// <summary>Fora do Windows o Voicemeeter nao existe: quem injeta a API recebe
+    /// esta versao, que falha com uma mensagem clara em vez de derrubar a partida
+    /// do app (o TallyService injeta a API em qualquer sistema).</summary>
+    public sealed class NullVoicemeeterApi : IVoicemeeterApi
+    {
+        private static InvalidOperationException Unavailable() =>
+            new("Voicemeeter is only available on Windows.");
+
+        public float Get(string parameter) => throw Unavailable();
+        public void Set(string parameter, float value) => throw Unavailable();
+        public void SetMacroButton(int button, float value) => throw Unavailable();
+    }
+
     /// <summary>
     /// Voicemeeter Remote API (VoicemeeterRemote64.dll), carregada da pasta onde o Voicemeeter
     /// foi instalado -- ela nao vem com o DroidDeck. O login e feito uma vez e vale ate o app
