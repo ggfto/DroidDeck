@@ -95,6 +95,12 @@
     </ItemGroup>
     <Copy SourceFiles="@(TrayIconPng)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
   </Target>
+  <Target Name="PublishTrayIcons" AfterTargets="Publish" Condition="'$(TargetFramework)' != ''">
+    <ItemGroup>
+      <TrayIconPngPub Include="Platform\Tray\*.png" />
+    </ItemGroup>
+    <Copy SourceFiles="@(TrayIconPngPub)" DestinationFolder="$(PublishDir)" SkipUnchangedFiles="true" />
+  </Target>
 
   <!-- DLLs nativas da câmera virtual (DirectShow + Media Foundation) vão para Camera\ no Windows. -->
   <Target Name="CopyCameraDlls" AfterTargets="Build" Condition="$(TargetFramework.Contains('windows')) and Exists('$(ProjectDir)Platform\Camera')">
@@ -115,6 +121,12 @@
       <StaticFiles Include="$(ProjectDir)Static\**\*.*" />
     </ItemGroup>
     <Copy SourceFiles="@(StaticFiles)" DestinationFolder="$(OutDir)Static\%(RecursiveDir)" SkipUnchangedFiles="true" />
+  </Target>
+  <Target Name="PublishStatic" AfterTargets="Publish" Condition="'$(TargetFramework)' != '' and Exists('$(ProjectDir)Static')">
+    <ItemGroup>
+      <StaticFilesPub Include="$(ProjectDir)Static\**\*.*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(StaticFilesPub)" DestinationFolder="$(PublishDir)Static\%(RecursiveDir)" SkipUnchangedFiles="true" />
   </Target>
 
 </Project>

@@ -1172,6 +1172,7 @@
   "Voicemeeter não está instalado neste PC.": "A Voicemeeter nincs telepítve ezen a PC-n.",
   "O Voicemeeter não está aberto.": "A Voicemeeter nem fut.",
   "Não foi possível falar com o Voicemeeter.": "Nem sikerült kommunikálni a Voicemeeterrel.",
+  "Voicemeeter só está disponível no Windows.": "A Voicemeeter csak Windows rendszeren érhető el.",
   "Liga, desliga, brilho e temperatura de cor das luzes Elgato (Key Light, Light Strip) pela rede local.": "Elgato lámpák (Key Light, Light Strip) be-/kikapcsolása, fényereje és színhőmérséklete a helyi hálózaton.",
   "IP da luz": "Lámpa IP-címe",
   "Aparece no Elgato Control Center, nas configurações da luz. Porta diferente: 192.168.0.50:9123.": "Az Elgato Control Centerben jelenik meg, a lámpa beállításainál. Más port: 192.168.0.50:9123.",

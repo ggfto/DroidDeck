@@ -1172,6 +1172,7 @@
   "Voicemeeter não está instalado neste PC.": "Voicemeeter is not installed on this PC.",
   "O Voicemeeter não está aberto.": "Voicemeeter is not running.",
   "Não foi possível falar com o Voicemeeter.": "Couldn't talk to Voicemeeter.",
+  "Voicemeeter só está disponível no Windows.": "Voicemeeter is only available on Windows.",
   "Liga, desliga, brilho e temperatura de cor das luzes Elgato (Key Light, Light Strip) pela rede local.": "On, off, brightness and color temperature of Elgato lights (Key Light, Light Strip) over the local network.",
   "IP da luz": "Light IP",
   "Aparece no Elgato Control Center, nas configurações da luz. Porta diferente: 192.168.0.50:9123.": "Shown in Elgato Control Center, in the light's settings. Different port: 192.168.0.50:9123.",

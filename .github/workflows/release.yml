@@ -108,16 +108,9 @@ jobs:
             velopack/
 
   backend-unix:
-    name: Backend (${{ matrix.rid }})
+    name: Backend (Linux & macOS)
     needs: version
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { rid: linux-x64, os: ubuntu-24.04 }
-          - { rid: osx-arm64, os: macos-latest }
-          - { rid: osx-x64, os: macos-latest }
+    runs-on: ubuntu-24.04
     env:
       VERSION: ${{ needs.version.outputs.version || '0.0.0' }}
     steps:
@@ -139,21 +132,21 @@ jobs:
         with:
           dotnet-version: '10.0.x'
 
-      - name: Publish self-contained (${{ matrix.rid }})
-        run: dotnet publish DroidDeck/DroidDeck.csproj -c Release -f net10.0 -r ${{ matrix.rid }} --self-contained true -p:EnableWindowsTargeting=true -p:Version=${{ env.VERSION }} -o publish
-
-      - name: Embute o web no publish (wwwroot ao lado do executavel)
+      - name: Publish self-contained (linux-x64, osx-arm64, osx-x64)
         run: |
-          mkdir -p publish/wwwroot
-          cp -R app/build/web/* publish/wwwroot/
-
-      - name: Tarball
-        run: tar -czf DroidDeck-${{ matrix.rid }}.tar.gz -C publish .
+          mkdir -p unix-dist
+          for rid in linux-x64 osx-arm64 osx-x64; do
+            rm -rf publish
+            dotnet publish DroidDeck/DroidDeck.csproj -c Release -f net10.0 -r "$rid" --self-contained true -p:EnableWindowsTargeting=true -p:Version=${{ env.VERSION }} -o publish
+            mkdir -p publish/wwwroot
+            cp -R app/build/web/* publish/wwwroot/
+            tar -czf "unix-dist/DroidDeck-${rid}.tar.gz" -C publish .
+          done
 
       - uses: actions/upload-artifact@v7
         with:
-          name: backend-${{ matrix.rid }}
-          path: DroidDeck-${{ matrix.rid }}.tar.gz
+          name: backend-unix
+          path: unix-dist/DroidDeck-*.tar.gz
 
   app:
     name: App (Android APK)
@@ -267,9 +260,8 @@ jobs:
 
       - uses: actions/download-artifact@v8
         with:
-          pattern: backend-*
+          name: backend-unix
           path: dist
-          merge-multiple: true
 
       - uses: actions/download-artifact@v8
         with:

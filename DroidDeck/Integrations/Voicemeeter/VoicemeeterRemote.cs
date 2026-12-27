@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Runtime.InteropServices;
+using DroidDeck.Lib;
 using Microsoft.Win32;
 
 namespace DroidDeck.Integrations
@@ -22,8 +23,8 @@ namespace DroidDeck.Integrations
     /// do app (o TallyService injeta a API em qualquer sistema).</summary>
     public sealed class NullVoicemeeterApi : IVoicemeeterApi
     {
-        private static InvalidOperationException Unavailable() =>
-            new("Voicemeeter is only available on Windows.");
+        private static LocalizedException Unavailable() =>
+            new("Voicemeeter só está disponível no Windows.");
 
         public float Get(string parameter) => throw Unavailable();
         public void Set(string parameter, float value) => throw Unavailable();
