@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Runtime.InteropServices;
+using DroidDeck.Lib;
 using Microsoft.Win32;
 
 namespace DroidDeck.Integrations
@@ -15,6 +16,19 @@ namespace DroidDeck.Integrations
 
         /// <summary>Muda um botao do Macro Buttons (1 = apertado, 0 = solto).</summary>
         void SetMacroButton(int button, float value);
+    }
+
+    /// <summary>Fora do Windows o Voicemeeter nao existe: quem injeta a API recebe
+    /// esta versao, que falha com uma mensagem clara em vez de derrubar a partida
+    /// do app (o TallyService injeta a API em qualquer sistema).</summary>
+    public sealed class NullVoicemeeterApi : IVoicemeeterApi
+    {
+        private static LocalizedException Unavailable() =>
+            new("Voicemeeter só está disponível no Windows.");
+
+        public float Get(string parameter) => throw Unavailable();
+        public void Set(string parameter, float value) => throw Unavailable();
+        public void SetMacroButton(int button, float value) => throw Unavailable();
     }
 
     /// <summary>

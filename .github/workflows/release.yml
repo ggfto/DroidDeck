@@ -107,6 +107,47 @@ jobs:
             DroidDeck-win-x64.zip
             velopack/
 
+  backend-unix:
+    name: Backend (Linux & macOS)
+    needs: version
+    runs-on: ubuntu-24.04
+    env:
+      VERSION: ${{ needs.version.outputs.version || '0.0.0' }}
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.47.9
+          cache: true
+
+      - name: Build do configurador web
+        working-directory: app
+        run: |
+          flutter pub get
+          flutter build web --release
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Publish self-contained (linux-x64, osx-arm64, osx-x64)
+        run: |
+          mkdir -p unix-dist
+          for rid in linux-x64 osx-arm64 osx-x64; do
+            rm -rf publish
+            dotnet publish DroidDeck/DroidDeck.csproj -c Release -f net10.0 -r "$rid" --self-contained true -p:EnableWindowsTargeting=true -p:Version=${{ env.VERSION }} -o publish
+            mkdir -p publish/wwwroot
+            cp -R app/build/web/* publish/wwwroot/
+            tar -czf "unix-dist/DroidDeck-${rid}.tar.gz" -C publish .
+          done
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: backend-unix
+          path: unix-dist/DroidDeck-*.tar.gz
+
   app:
     name: App (Android APK)
     needs: version
@@ -162,9 +203,38 @@ jobs:
           name: app
           path: DroidDeck.apk
 
+  app-ios:
+    name: App (iOS IPA, unsigned)
+    needs: version
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.47.9
+          cache: true
+
+      - name: Build do IPA sem assinatura (sideload com AltStore/SideStore)
+        working-directory: app
+        env:
+          VERSION: ${{ needs.version.outputs.version || '0.0.0' }}
+        run: |
+          flutter pub get
+          flutter build ios --release --no-codesign --build-name="$VERSION" --build-number=${{ github.run_number }}
+          mkdir -p Payload
+          cp -R build/ios/iphoneos/Runner.app Payload/DroidDeck.app
+          zip -r ../DroidDeck.ipa Payload
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: app-ios
+          path: DroidDeck.ipa
+
   release:
     name: semantic-release
-    needs: [version, backend, app]
+    needs: [version, backend, backend-unix, app, app-ios]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v6
@@ -186,6 +256,16 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           name: app
+          path: dist
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: backend-unix
+          path: dist
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: app-ios
           path: dist
 
       - name: semantic-release (decide versão, cria tag/release, anexa binários)

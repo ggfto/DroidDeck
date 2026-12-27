@@ -136,6 +136,11 @@ namespace DroidDeck
                 services.AddSingleton<IVoicemeeterApi, VoicemeeterRemote>();
                 services.AddSingleton<MicHoldService>();
             }
+            else
+            {
+                // Quem injeta a API (TallyService, provedor) existe em todo sistema.
+                services.AddSingleton<IVoicemeeterApi, NullVoicemeeterApi>();
+            }
             services.AddHostedSingleton<TallyService>();
             services.AddSingleton<GoveeLan>();
             return services;
