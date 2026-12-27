@@ -1,3 +1,15 @@
+# [1.22.0](https://github.com/ggfto/DroidDeck/compare/v1.21.0...v1.22.0) (2026-12-27)
+
+
+### Bug Fixes
+
+* **ci,ios,unix:** corrigir build iOS 15.5, publish de assets Unix, i18n do Voicemeeter e unificar backend-unix ([f0c0897](https://github.com/ggfto/DroidDeck/commit/f0c0897bc50222b065d29f314cc2ee2317cdd3af))
+
+
+### Features
+
+* Hungarian translation, Linux/macOS startup fix, iOS permissions ([9d0aa0c](https://github.com/ggfto/DroidDeck/commit/9d0aa0cc5c4b9eefa8b852fea6a25c4a0d23a5ff))
+
 # [1.21.0](https://github.com/ggfto/DroidDeck/compare/v1.20.0...v1.21.0) (2026-12-24)
 
 
