@@ -86,19 +86,19 @@ app na bandeja do sistema; o celular conversa com ele pela rede local.
 
 ## 🚀 Começando
 
-**Você precisa das duas partes:** o app do Windows (que executa as ações) e o app Android (os
+**Você precisa das duas partes:** o app do computador (que executa as ações) e o app do celular (os
 botões). Só o app do celular não faz nada. Num iPhone ou iPad, use o
-[deck no navegador](https://me.gf2.in/DroidDeck/docs/pt/getting-started/browser-usb/) no lugar do app.
+[deck no navegador](https://me.gf2.in/DroidDeck/docs/pt/getting-started/browser-usb/) ou instale o `DroidDeck.ipa` sem assinatura via AltStore/SideStore.
 
-**Requisitos:** Windows 10 1809+ (64 bits) · Android 7.0+ (ou qualquer navegador, para iPhone e iPad) · celular e PC na mesma rede local, ou um celular Android no cabo USB.
+**Requisitos:** Windows 10 1809+ (64 bits), ou Linux/macOS (núcleo multiplataforma; recursos exclusivos do Windows como mixer WASAPI por app, câmera virtual e Voicemeeter continuam só no Windows) · Android 7.0+ (ou iOS 15.5+ / qualquer navegador moderno) · celular e PC na mesma rede local, ou um celular Android no cabo USB.
 
-1. **Windows** — baixe e rode o `DroidDeck-Setup.exe` da [versão mais recente](https://github.com/ggfto/DroidDeck/releases/latest).
-   Ele fica na bandeja do sistema e se atualiza sozinho. (Prefere sem instalar? Use o `DroidDeck-win-x64.zip`,
-   descompacte e rode o `DroidDeck.exe`.) Não precisa instalar o .NET.
-2. **Android** — instale o `DroidDeck.apk` da mesma release.
-   O app avisa quando sai uma versão nova e atualiza pelo instalador do Android; se preferir, [adicione o DroidDeck ao Obtainium](https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/ggfto/DroidDeck) para receber as atualizações por lá.
+1. **PC / Mac** — no **Windows**, baixe e rode o `DroidDeck-Setup.exe` da [versão mais recente](https://github.com/ggfto/DroidDeck/releases/latest) (fica na bandeja do sistema e se atualiza sozinho; prefere sem instalar? use o `DroidDeck-win-x64.zip`). No **Linux** (`DroidDeck-linux-x64.tar.gz`) ou **macOS** (`DroidDeck-osx-arm64.tar.gz` / `DroidDeck-osx-x64.tar.gz`), extraia e execute `./DroidDeck`. Não precisa instalar o .NET.
+2. **Celular** — no **Android**, instale o `DroidDeck.apk` da mesma release (o app avisa quando sai versão nova, ou [adicione o DroidDeck ao Obtainium](https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/ggfto/DroidDeck)). No **iPhone/iPad**, abra o deck no navegador ou faça sideload do `DroidDeck.ipa` (sem assinatura; com Apple ID gratuito expira em 7 dias).
 3. **Parear** — clique com o botão direito no ícone da bandeja → **Parear dispositivo (QR)…** e escaneie o código com o app.
 4. **Configurar** — abra `http://localhost:4787/` no PC para editar seus botões. As mudanças aparecem no celular na hora.
+
+> [!NOTE]
+> O app segue o idioma do celular (português, inglês, espanhol, hindi ou húngaro; outros idiomas ficam em inglês). A [documentação](https://me.gf2.in/DroidDeck/docs/pt/) está disponível em português e inglês.
 
 Algum problema (SmartScreen, firewall, celular não encontra o PC)? Veja
 [Instalação](https://me.gf2.in/DroidDeck/docs/pt/getting-started/installation/) e

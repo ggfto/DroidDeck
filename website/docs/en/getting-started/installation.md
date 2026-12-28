@@ -18,8 +18,8 @@
 
 </div>
 
-Both files are also attached to every [GitHub release](https://github.com/ggfto/DroidDeck/releases/latest).
-No iPhone app? The deck also runs in [any browser](browser-usb.md#browser).
+Both files are also attached to every [GitHub release](https://github.com/ggfto/DroidDeck/releases/latest), alongside portable builds for **Linux**, **macOS**, and an unsigned **iOS IPA**.
+On iPhone/iPad you can also run the deck straight in [any browser](browser-usb.md#browser) with nothing to install.
 
 ## Windows
 
@@ -50,6 +50,16 @@ updates** in the tray menu. To uninstall, use Windows *Settings → Apps*.
     `DroidDeck.exe`. That copy doesn't update itself: the tray item **Download the latest version…**
     opens the release page.
 
+## Linux and macOS
+
+Each release also includes self-contained tarballs (no .NET installation needed):
+
+- **Linux (x64)**: `DroidDeck-linux-x64.tar.gz`
+- **macOS (Apple Silicon)**: `DroidDeck-osx-arm64.tar.gz`
+- **macOS (Intel)**: `DroidDeck-osx-x64.tar.gz`
+
+Extract to a folder and run `./DroidDeck` (pass `--headless` for server-only mode or `--print-pairing` to print the pairing URI/QR in the terminal). The web configurator and cross-platform integrations (OBS, Discord, Spotify, Twitch, smart home, timers, HTTP/scripts) work out of the box; Windows-only features (per-app WASAPI mixer, WinRT media, virtual camera and Voicemeeter) remain Windows-only.
+
 ## Android
 
 1. On the phone, download **`DroidDeck.apk`**.
@@ -69,6 +79,13 @@ Android 7.0 or later is required. The app needs the camera only to scan pairing 
     [add DroidDeck to Obtainium](https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/ggfto/DroidDeck).
 
 **Next: [pair the phone with the PC](pairing.md).**
+
+## iPhone and iPad (iOS)
+
+You have two options on iOS:
+
+- **Browser (fastest)**: open the deck in Safari with nothing to install — see [In the browser](browser-usb.md#browser).
+- **Native app (`DroidDeck.ipa`)**: each release includes an unsigned `.ipa` (iOS 15.5+) for sideloading with **AltStore** or **SideStore**. With a free Apple ID, the signature lasts 7 days (automatically refreshed by AltStore/SideStore on your local network).
 
 ## Tray menu
 

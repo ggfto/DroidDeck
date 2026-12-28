@@ -18,8 +18,8 @@
 
 </div>
 
-Os dois arquivos também vêm anexados em toda [release no GitHub](https://github.com/ggfto/DroidDeck/releases/latest).
-Não tem app para iPhone? O deck também roda em [qualquer navegador](browser-usb.md#browser).
+Os dois arquivos também vêm anexados em toda [release no GitHub](https://github.com/ggfto/DroidDeck/releases/latest), junto dos pacotes portáteis para **Linux**, **macOS** e o **IPA sem assinatura para iOS**.
+No iPhone/iPad você também pode usar o deck direto em [qualquer navegador](browser-usb.md#browser), sem instalar nada.
 
 ## Windows
 
@@ -52,6 +52,16 @@ Windows.
     `DroidDeck.exe`. Essa cópia não se atualiza sozinha: o item **Baixar versão mais recente…** da
     bandeja abre a página da release.
 
+## Linux e macOS
+
+A release também inclui pacotes autocontidos (sem precisar instalar o .NET):
+
+- **Linux (x64)**: `DroidDeck-linux-x64.tar.gz`
+- **macOS (Apple Silicon)**: `DroidDeck-osx-arm64.tar.gz`
+- **macOS (Intel)**: `DroidDeck-osx-x64.tar.gz`
+
+Extraia em uma pasta e execute `./DroidDeck` (use `--headless` para rodar sem bandeja ou `--print-pairing` para mostrar o pareamento no terminal). O configurador web e as integrações multiplataforma (OBS, Discord, Spotify, Twitch, casa inteligente, timers, HTTP/scripts) funcionam normalmente; recursos exclusivos do Windows (mixer WASAPI por app, mídia WinRT, câmera virtual e Voicemeeter) continuam só no Windows.
+
 ## Android
 
 1. No celular, baixe o **`DroidDeck.apk`**.
@@ -71,6 +81,13 @@ Windows.
     [Obtainium](https://github.com/ImranR98/Obtainium): [adicione o DroidDeck ao Obtainium](https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/ggfto/DroidDeck).
 
 **Próximo passo: [pareie o celular com o PC](pairing.md).**
+
+## iPhone e iPad (iOS)
+
+Você tem duas opções no iOS:
+
+- **Navegador (mais rápido)**: abra o deck no Safari sem instalar nada — veja [No navegador](browser-usb.md#browser).
+- **App nativo (`DroidDeck.ipa`)**: a release traz um `.ipa` sem assinatura (iOS 15.5+) para sideload com **AltStore** ou **SideStore**. Com um Apple ID gratuito, a assinatura vale por 7 dias (renovada automaticamente pelo AltStore/SideStore na mesma rede).
 
 ## Menu da bandeja { #tray-menu }
 

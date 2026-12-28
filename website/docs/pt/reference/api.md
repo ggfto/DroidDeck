@@ -468,7 +468,7 @@ mensagens de erro vêm em inglês.
 
 Conecte com `?access_token=<key>`. O hub só envia eventos; os comandos passam pelo REST. A exceção é
 `SetLanguage("en")`, que troca o idioma dos textos que o PC monta (erros dos botões de informação).
-O idioma inicial vem de `?lang=pt|en|es|hi` ou, sem ele, do `Accept-Language`.
+O idioma inicial vem de `?lang=pt|en|es|hi|hu` ou, sem ele, do `Accept-Language`.
 
 | Evento | Payload |
 |---|---|

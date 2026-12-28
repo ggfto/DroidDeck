@@ -89,12 +89,11 @@ flowchart LR
 
 ## Requirements
 
-- Windows 10 version 1809 or later (64-bit). No .NET installation needed.
-- Android 7.0 or later. Or, through the [browser](getting-started/browser-usb.md#browser), an iPhone,
-  iPad or any device with a modern browser.
+- Windows 10 version 1809 or later (64-bit), or Linux / macOS (cross-platform core; Windows-only features remain Windows-only). No .NET installation needed.
+- Android 7.0 or later, iOS 15.5+ (`DroidDeck.ipa` via sideload), or [any modern browser](getting-started/browser-usb.md#browser).
 - Phone and PC on the same local network, or an Android phone on a [USB cable](getting-started/browser-usb.md#usb).
 
 !!! note "Language"
-    The app follows the phone's language (English, Portuguese, Spanish or Hindi; any other language gets English); you can change it under
+    The app follows the phone's language (English, Portuguese, Spanish, Hindi or Hungarian; any other language gets English); you can change it under
     **Settings → Appearance → Language**. This documentation is in English and Portuguese (use the
     language selector at the top); there is no Spanish version yet.

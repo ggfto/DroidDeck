@@ -467,7 +467,7 @@ messages come in English.
 
 Connect with `?access_token=<key>`. The hub only pushes events; commands go through REST. The
 exception is `SetLanguage("en")`, which switches the language of texts the PC builds (info button
-errors). The starting language comes from `?lang=pt|en|es|hi` or, without it, from `Accept-Language`.
+errors). The starting language comes from `?lang=pt|en|es|hi|hu` or, without it, from `Accept-Language`.
 
 | Event | Payload |
 |---|---|
