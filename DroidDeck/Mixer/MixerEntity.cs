@@ -1,5 +1,3 @@
-using DroidDeck.Lib;
-
 namespace DroidDeck.Mixer
 {
     public class MixerEntity
@@ -12,10 +10,7 @@ namespace DroidDeck.Mixer
                 throw new ArgumentException("O dispositivo MixerMaster deve ter um ID válido.", nameof(master));
 
             Id = Device.Id;
-
-            // Tenta recuperar a configuração salva; se não existir, cria uma nova
-            Config = DBHelper.Retrieve(Device.Id) as MixerConfig
-                     ?? new MixerConfig(true, master.Title ?? string.Empty);
+            Config = new MixerConfig(true, master.Title ?? string.Empty);
         }
 
         public MixerMaster Device { get; private set; }
