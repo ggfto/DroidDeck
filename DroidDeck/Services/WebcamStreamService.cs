@@ -29,9 +29,11 @@ namespace DroidDeck.Services
         private TaskCompletionSource<bool> _signal = NewSignal();
         private int _mjpegSubscribers;
         private bool _privacy;
-        private string? _standbyLang;
+        private string? _privacyLang;
+        private byte[]? _privacyJpeg;
         private byte[]? _standbyJpeg;
         private Timer? _privacyKeepAlive;
+        private Timer? _staleTimer;
 
         /// <summary>Disparado quando o modo privacidade muda (pausa exibindo a logo do DroidDeck).</summary>
         public event Action<bool>? PrivacyChanged;
@@ -98,6 +100,13 @@ namespace DroidDeck.Services
             }
             toRelease?.TrySetResult(true);
 
+            // Se o transmissor cair sem fechar o WebSocket, entra em standby após 3,2s (mesmo teto da câmera virtual).
+            if (!_disposed)
+            {
+                _staleTimer ??= new Timer(_ => HandleStaleTimeout(), null, Timeout.Infinite, Timeout.Infinite);
+                try { _staleTimer.Change(3200, Timeout.Infinite); } catch (ObjectDisposedException) { }
+            }
+
             // Em modo privacidade, não envia quadros ao vivo para a Shared Memory nem MJPEG.
             if (inPrivacy) return;
 
@@ -137,6 +146,21 @@ namespace DroidDeck.Services
                         _version++;
                         toRelease = _signal;
                         _signal = NewSignal();
+                    }
+                }
+                else
+                {
+                    var isLive = _at != default && (DateTimeOffset.UtcNow - _at) < TimeSpan.FromSeconds(3);
+                    if (!isLive && _frame != null)
+                    {
+                        var standby = GetStandbyJpegLocked();
+                        if (standby != null)
+                        {
+                            _frame = standby;
+                            _version++;
+                            toRelease = _signal;
+                            _signal = NewSignal();
+                        }
                     }
                 }
             }
@@ -258,27 +282,109 @@ namespace DroidDeck.Services
 
                 _shm?.WriteBgra(bmp.GetPixels(), w, h, bmp.RowBytes, fpsHint: 30, flags: WebcamSharedMemory.FlagStaticFrame);
 
-                if (_standbyJpeg == null || _standbyLang != lang)
+                if (_privacyJpeg == null || _privacyLang != lang)
                 {
                     using var img = SKImage.FromBitmap(bmp);
                     using var encoded = img.Encode(SKEncodedImageFormat.Jpeg, 85);
-                    _standbyJpeg = encoded?.ToArray();
-                    _standbyLang = lang;
+                    _privacyJpeg = encoded?.ToArray();
+                    _privacyLang = lang;
                 }
+            }
+            catch { }
+            return _privacyJpeg;
+        }
+
+        /// <summary>
+        /// Quadro de standby 1280x720 (fundo #141820 + ícone 3x3 amarelo do DroidDeck no centro),
+        /// idêntico ao desenhado pela câmera virtual nativa (droiddeck_shm.h) quando desligada.
+        /// </summary>
+        public byte[]? GetStandbyJpeg()
+        {
+            lock (_gate) return GetStandbyJpegLocked();
+        }
+
+        private byte[]? GetStandbyJpegLocked()
+        {
+            if (_standbyJpeg != null) return _standbyJpeg;
+            try
+            {
+                const int w = 1280;
+                const int h = 720;
+                using var bmp = new SKBitmap(new SKImageInfo(w, h, SKColorType.Bgra8888, SKAlphaType.Opaque));
+                using var canvas = new SKCanvas(bmp);
+                canvas.Clear(new SKColor(0x14, 0x18, 0x20));
+
+                // Mesma geometria do DrawStandbyBgra em native/common/droiddeck_shm.h
+                const float cell = h / 18f; // 40px em 720p
+                const float gap = cell / 4f; // 10px
+                const float grid = cell * 3f + gap * 2f;
+                const float gx0 = (w - grid) / 2f;
+                const float gy0 = (h - grid) / 2f;
+
+                using var paint = new SKPaint
+                {
+                    Color = new SKColor(0xF5, 0xB3, 0x01),
+                    IsAntialias = false,
+                    Style = SKPaintStyle.Fill,
+                };
+                for (var r = 0; r < 3; r++)
+                {
+                    for (var c = 0; c < 3; c++)
+                    {
+                        var x = gx0 + c * (cell + gap);
+                        var y = gy0 + r * (cell + gap);
+                        canvas.DrawRect(x, y, cell, cell, paint);
+                    }
+                }
+
+                using var img = SKImage.FromBitmap(bmp);
+                using var encoded = img.Encode(SKEncodedImageFormat.Jpeg, 85);
+                _standbyJpeg = encoded?.ToArray();
             }
             catch { }
             return _standbyJpeg;
         }
 
-        /// <summary>Marca que o transmissor desconectou (limpa estado ativo na Shared Memory).</summary>
+        private void HandleStaleTimeout()
+        {
+            if (_disposed) return;
+            bool stale;
+            lock (_gate)
+            {
+                stale = !_privacy && _at != default && (DateTimeOffset.UtcNow - _at) >= TimeSpan.FromSeconds(3);
+            }
+            if (stale) MarkDisconnected();
+        }
+
+        /// <summary>
+        /// Marca que o transmissor desconectou: limpa a Shared Memory e publica o quadro de standby
+        /// para consumidores MJPEG (mantendo o cartão de privacidade caso o filtro esteja ativo).
+        /// </summary>
         public void MarkDisconnected()
         {
+            try { _staleTimer?.Change(Timeout.Infinite, Timeout.Infinite); } catch (ObjectDisposedException) { }
+            TaskCompletionSource<bool>? toRelease = null;
+            bool shouldClearShm;
             lock (_gate)
             {
                 _fps = 0;
                 _framesInWindow = 0;
+                _at = default;
+                shouldClearShm = !_privacy;
+                if (!_privacy && _frame != null)
+                {
+                    var standby = GetStandbyJpegLocked();
+                    if (standby != null && !ReferenceEquals(_frame, standby))
+                    {
+                        _frame = standby;
+                        _version++;
+                        toRelease = _signal;
+                        _signal = NewSignal();
+                    }
+                }
             }
-            _shm?.Clear();
+            if (shouldClearShm) _shm?.Clear();
+            toRelease?.TrySetResult(true);
         }
 
         /// <summary>Último quadro, sua versão e quando chegou; frame nulo se ninguém transmitiu ainda.</summary>
@@ -292,7 +398,7 @@ namespace DroidDeck.Services
         {
             lock (_gate)
             {
-                var active = _frame != null && (DateTimeOffset.UtcNow - _at) < TimeSpan.FromSeconds(3);
+                var active = _at != default && (DateTimeOffset.UtcNow - _at) < TimeSpan.FromSeconds(3);
                 return new
                 {
                     active,
@@ -395,6 +501,7 @@ namespace DroidDeck.Services
             if (_disposed) return;
             _disposed = true;
             try { _privacyKeepAlive?.Dispose(); } catch { }
+            try { _staleTimer?.Dispose(); } catch { }
             try { _cts.Cancel(); } catch { }
             try { _worker?.Wait(500); } catch { }
             _pendingSignal.Dispose();

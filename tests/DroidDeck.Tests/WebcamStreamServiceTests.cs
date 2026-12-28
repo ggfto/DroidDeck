@@ -163,5 +163,56 @@ namespace DroidDeck.Tests
             Assert.Equal(liveBlocked, svc.Latest.Frame);
             Assert.True(svc.Latest.Version > vPrivacy);
         }
+
+        [Fact]
+        public async Task MarkDisconnected_PublicaStandbyEAcordaConsumidores()
+        {
+            using var svc = new WebcamStreamService(enableSharedMemory: false);
+            var live = MakeJpeg(64, 48, SKColors.Blue);
+            svc.Publish(live);
+            var vLive = svc.Latest.Version;
+
+            var waiter = svc.WaitNextFrameAsync(vLive, CancellationToken.None);
+            Assert.False(waiter.IsCompleted);
+
+            svc.MarkDisconnected();
+
+            var (frame, version) = await waiter.WaitAsync(TimeSpan.FromSeconds(2));
+            Assert.True(version > vLive);
+            Assert.NotEqual(live, frame);
+            Assert.Equal(svc.GetStandbyJpeg(), frame);
+
+            // Quadro de standby tem 1280x720, fundo escuro (#141820) nos cantos e logo amarela (#F5B301) no centro.
+            using var bmp = SKBitmap.Decode(frame);
+            Assert.NotNull(bmp);
+            Assert.Equal(1280, bmp!.Width);
+            Assert.Equal(720, bmp.Height);
+            var corner = bmp.GetPixel(10, 10);
+            Assert.InRange(corner.Red, 15, 30);
+            Assert.InRange(corner.Green, 18, 34);
+            Assert.InRange(corner.Blue, 24, 42);
+            var center = bmp.GetPixel(640, 360);
+            Assert.True(center.Red > 200 && center.Green > 150 && center.Blue < 40);
+        }
+
+        [Fact]
+        public void MarkDisconnected_ComPrivacidade_MantemPrivacidadeEVoltaParaStandbyAoDesligar()
+        {
+            using var svc = new WebcamStreamService(enableSharedMemory: false);
+            svc.Publish(MakeJpeg(64, 48, SKColors.Blue));
+            svc.SetPrivacy(true);
+            var privacyFrame = svc.Latest.Frame;
+            var vPrivacy = svc.Latest.Version;
+
+            // Desconectar com privacidade ativa mantém o cartão de privacidade.
+            svc.MarkDisconnected();
+            Assert.Equal(privacyFrame, svc.Latest.Frame);
+            Assert.Equal(vPrivacy, svc.Latest.Version);
+
+            // Ao desligar privacidade sem transmissor ativo, troca para o standby padrão (sem texto).
+            svc.SetPrivacy(false);
+            Assert.Equal(svc.GetStandbyJpeg(), svc.Latest.Frame);
+            Assert.True(svc.Latest.Version > vPrivacy);
+        }
     }
 }

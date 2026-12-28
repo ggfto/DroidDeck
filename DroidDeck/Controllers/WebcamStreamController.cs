@@ -192,8 +192,13 @@ namespace DroidDeck.Controllers
         {
             if (!AllowedToWatch()) return Denied();
             var (frame, _, at) = _stream.Latest;
-            if (frame == null) return NotFound();
-            Response.Headers["Last-Modified"] = at.ToString("R");
+            if (frame == null)
+            {
+                var standby = _stream.GetStandbyJpeg();
+                if (standby == null) return NotFound();
+                return File(standby, "image/jpeg");
+            }
+            if (at != default) Response.Headers["Last-Modified"] = at.ToString("R");
             return File(frame, "image/jpeg");
         }
 
@@ -207,19 +212,32 @@ namespace DroidDeck.Controllers
             var version = 0L;
             try
             {
+                // Sem quadro ainda: entrega o standby imediatamente (mesmo visual da câmera virtual).
+                if (_stream.Latest.Frame == null)
+                {
+                    var standby = _stream.GetStandbyJpeg();
+                    if (standby != null)
+                        await WriteMjpegFrameAsync(standby, ct);
+                }
+
                 while (!ct.IsCancellationRequested)
                 {
                     var (frame, nextVersion) = await _stream.WaitNextFrameAsync(version, ct);
                     version = nextVersion;
-                    var head = Encoding.ASCII.GetBytes(
-                        $"--frame\r\nContent-Type: image/jpeg\r\nContent-Length: {frame.Length}\r\n\r\n");
-                    await Response.Body.WriteAsync(head, ct);
-                    await Response.Body.WriteAsync(frame, ct);
-                    await Response.Body.WriteAsync(new byte[] { 13, 10 }, ct);
-                    await Response.Body.FlushAsync(ct);
+                    await WriteMjpegFrameAsync(frame, ct);
                 }
             }
             catch (OperationCanceledException) { /* o consumidor fechou */ }
+        }
+
+        private async Task WriteMjpegFrameAsync(byte[] frame, CancellationToken ct)
+        {
+            var head = Encoding.ASCII.GetBytes(
+                $"--frame\r\nContent-Type: image/jpeg\r\nContent-Length: {frame.Length}\r\n\r\n");
+            await Response.Body.WriteAsync(head, ct);
+            await Response.Body.WriteAsync(frame, ct);
+            await Response.Body.WriteAsync(new byte[] { 13, 10 }, ct);
+            await Response.Body.FlushAsync(ct);
         }
 
         /// <summary>Página pronta para a fonte de navegador do OBS (e o navegador, direto).</summary>
@@ -229,7 +247,7 @@ namespace DroidDeck.Controllers
         {
             if (!AllowedToWatch()) return Denied();
             const string html = "<!doctype html><meta charset=\"utf-8\">" +
-                "<style>html,body{margin:0;height:100%;background:#000}" +
+                "<style>html,body{margin:0;height:100%;background:#141820}" +
                 "img{width:100%;height:100%;object-fit:contain}</style>" +
                 "<img src=\"/api/webcam/stream.mjpg\" alt=\"\">";
             return Content(html, "text/html");
