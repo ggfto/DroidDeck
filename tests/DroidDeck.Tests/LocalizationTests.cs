@@ -165,7 +165,7 @@ namespace DroidDeck.Tests
         {
             "Discord", "OBS Studio", "Soundboard", "Windows", "Home Assistant", "Spotify", "Twitch", "YouTube", "Streaming",
             "Script", "Voicemeeter", "Elgato Key Light", "Philips Hue", "Govee", "MQTT", "Streamer.bot", "VTube Studio",
-            "vMix", "Companion", "mAirList", "RadioDJ",
+            "vMix", "Companion", "mAirList", "RadioDJ", "Streamlabs Desktop", "Microsoft Teams", "Zoom", "Google Meet",
         };
 
         // Exemplos, unidades e termos tecnicos: ficam iguais em qualquer idioma.

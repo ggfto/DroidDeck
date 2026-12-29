@@ -95,6 +95,8 @@ namespace DroidDeck
             services.AddSingleton<IActionProvider, CompanionProvider>();
             services.AddSingleton<IActionProvider, MairlistProvider>();
             services.AddSingleton<IActionProvider, RadioDjProvider>();
+            services.AddSingleton<IActionProvider, MeetingProvider>();
+            services.AddSingleton<IActionProvider, StreamlabsProvider>();
             services.AddSingleton<IActionProvider, PluginActionProvider>();
             services.AddSingleton<PluginHoldService>();
             foreach (var clientOnly in ClientOnlyProvider.All())
@@ -129,6 +131,8 @@ namespace DroidDeck
             services.AddAccountIntegration<CompanionIntegration>();
             services.AddAccountIntegration<MairlistIntegration>();
             services.AddAccountIntegration<RadioDjIntegration>();
+            services.AddAccountIntegration<TeamsIntegration>();
+            services.AddAccountIntegration<StreamlabsIntegration>();
             // ...e sem tela nenhuma (o IP vai em cada botao). O Voicemeeter é
             // um app só do Windows (DLL própria), então o registro é dele também.
             if (Lib.PlatformInfo.IsWindows)

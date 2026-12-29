@@ -34,6 +34,8 @@ class IntegrationsPage extends StatelessWidget {
         'companion' => const AccountIntegrationPage(spec: companionSpec),
         'mairlist' => const AccountIntegrationPage(spec: mairlistSpec),
         'radiodj' => const AccountIntegrationPage(spec: radioDjSpec),
+        'teams' => const AccountIntegrationPage(spec: teamsSpec),
+        'streamlabs' => const AccountIntegrationPage(spec: streamlabsSpec),
         'tally' => const TallyPage(),
         _ => null,
       };
@@ -56,6 +58,8 @@ class IntegrationsPage extends StatelessWidget {
     ('companion', Icons.grid_view, 'Companion', 'O celular como superfície do Bitfocus Companion'),
     ('mairlist', Icons.radio, 'mAirList', 'No ar, automação, players e cartwall'),
     ('radiodj', Icons.radio, 'RadioDJ', 'Player, AutoDJ, entrada ao vivo e carts'),
+    ('teams', Icons.groups_outlined, 'Microsoft Teams', 'Mudo, câmera, mão levantada e sair com estado ao vivo'),
+    ('streamlabs', Icons.videocam_outlined, 'Streamlabs Desktop', 'Cenas, gravação, transmissão, replay e fontes'),
   ];
 
   @override

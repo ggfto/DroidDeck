@@ -282,6 +282,53 @@ String? _radioDjSummary(Map<String, dynamic> s) => s['title'] != null
     ? '${tr('tocando')}: ${s['artist'] != null ? '${s['artist']} - ' : ''}${s['title']}'
     : null;
 
+String? _teamsSummary(Map<String, dynamic> s) =>
+    s['inMeeting'] == true ? (s['muted'] == true ? tr('em reunião · mudo') : tr('em reunião')) : tr('fora de reunião');
+
+const teamsSpec = AccountIntegrationSpec(
+  name: 'teams',
+  title: 'Microsoft Teams',
+  icon: Icons.groups_outlined,
+  stateEvent: 'ReceiveTeamsState',
+  summary: _teamsSummary,
+  fields: [
+    IntegrationField('port', 'Porta da API local', hint: '8124'),
+    IntegrationField('token', 'Token (opcional — gerado ao aprovar no Teams)', secret: true),
+  ],
+  steps: [
+    'No Microsoft Teams, abra Configurações → Privacidade → API de aplicativos de terceiros e ligue a opção.',
+    'Toque em Conectar aqui: o Teams mostrará um aviso pedindo permissão para o DroidDeck (clique em Permitir).',
+    'O token é salvo automaticamente no PC. Para Zoom e Google Meet, não precisa conectar aqui — crie direto um botão de Reuniões.',
+  ],
+);
+
+String? _streamlabsSummary(Map<String, dynamic> s) {
+  final parts = <String>[];
+  if (s['currentScene'] is String && (s['currentScene'] as String).isNotEmpty) {
+    parts.add(s['currentScene'] as String);
+  }
+  if (s['streaming'] == true) parts.add(tr('no ar'));
+  if (s['recording'] == true) parts.add(tr('gravando'));
+  return parts.isEmpty ? null : parts.join(' · ');
+}
+
+const streamlabsSpec = AccountIntegrationSpec(
+  name: 'streamlabs',
+  title: 'Streamlabs Desktop',
+  icon: Icons.videocam_outlined,
+  stateEvent: 'ReceiveStreamlabsState',
+  summary: _streamlabsSummary,
+  fields: [
+    IntegrationField('host', 'Endereço do Streamlabs Desktop', hint: '127.0.0.1:59650'),
+    IntegrationField('token', 'Token da API', secret: true),
+  ],
+  steps: [
+    'No Streamlabs Desktop, abra Configurações → Controle Remoto e clique no QR code para revelar os detalhes.',
+    'Copie o Token da API e a porta (padrão 59650) e cole aqui.',
+    'Depois, crie botões do tipo Streamlabs Desktop. As cenas e fontes aparecem na lista.',
+  ],
+);
+
 /// Tela de configuração de uma integração com conta.
 class AccountIntegrationPage extends StatefulWidget {
   final AccountIntegrationSpec spec;

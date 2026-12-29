@@ -34,6 +34,8 @@ const Map<String, ButtonRenderer> _renderers = {
   'vmix': VmixButtonRenderer(),
   'mairlist': MairlistButtonRenderer(),
   'radiodj': RadioDjButtonRenderer(),
+  'meeting': MeetingButtonRenderer(),
+  'streamlabs': StreamlabsButtonRenderer(),
 };
 
 ButtonRenderer rendererFor(String? type) =>

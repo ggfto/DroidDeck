@@ -164,3 +164,127 @@ class RadioDjButtonRenderer extends ButtonRenderer {
     );
   }
 }
+
+/// Reuniões: no Microsoft Teams reflete o estado ao vivo (mudo, câmera, mão, fundo, chamada);
+/// Zoom e Google Meet mostram o ícone da ação.
+class MeetingButtonRenderer extends ButtonRenderer {
+  const MeetingButtonRenderer();
+
+  @override
+  Widget build(ButtonLook look) {
+    final app = (look.params['app'] ?? 'teams').toLowerCase();
+    final isTeams = app == 'teams';
+    final st = isTeams ? _stateOf('ReceiveTeamsState') : const <String, dynamic>{};
+
+    final (IconData icon, bool active, Color? color, String label) = switch (look.op('toggle_mute')) {
+      'toggle_mute' => (
+          st['muted'] == true ? Icons.mic_off : Icons.mic,
+          st['muted'] == true,
+          tallyProgramColor,
+          st['muted'] == true ? tr('Mudo') : tr('Microfone'),
+        ),
+      'toggle_video' => (
+          st['cameraOn'] == true ? Icons.videocam : Icons.videocam_off,
+          st['cameraOn'] == true,
+          Colors.green.shade600,
+          tr('Câmera'),
+        ),
+      'toggle_hand' => (
+          Icons.back_hand,
+          st['handRaised'] == true,
+          Colors.amber.shade700,
+          tr('Levantar mão'),
+        ),
+      'toggle_blur' => (
+          Icons.blur_on,
+          st['backgroundBlurred'] == true,
+          null,
+          tr('Desfocar fundo'),
+        ),
+      'leave' => (
+          Icons.call_end,
+          st['inMeeting'] == true,
+          tallyProgramColor,
+          tr('Sair'),
+        ),
+      'react' => (Icons.emoji_emotions_outlined, false, null, tr('Reação')),
+      _ => (Icons.groups, false, null, tr('Reunião')),
+    };
+
+    return look.tile(
+      active: active,
+      activeColor: color,
+      icon: look.hasOwnIcon ? look.icon() : Icon(icon, size: 30),
+      label: look.ownLabel ?? label,
+    );
+  }
+}
+
+/// Streamlabs Desktop: cena ativa, transmissão, gravação, replay buffer e mudo de áudio ao vivo.
+class StreamlabsButtonRenderer extends ButtonRenderer {
+  const StreamlabsButtonRenderer();
+
+  Map? _audioSource(Map<String, dynamic> st, String? name) {
+    if (name == null || name.isEmpty) return null;
+    for (final a in st['audioSources'] as List? ?? const []) {
+      if (a is Map && (a['name'] == name || a['id'] == name)) return a;
+    }
+    return null;
+  }
+
+  @override
+  Widget build(ButtonLook look) {
+    final st = _stateOf('ReceiveStreamlabsState');
+    final scene = look.params['scene'];
+    final source = look.params['source'];
+    final audio = _audioSource(st, source);
+
+    final (IconData icon, bool active, Color? color, String label) = switch (look.op('scene')) {
+      'scene' => (
+          Icons.videocam,
+          scene != null && scene.isNotEmpty && st['currentScene'] == scene,
+          tallyProgramColor,
+          scene?.isNotEmpty == true ? scene! : tr('Cena'),
+        ),
+      'toggle_stream' => (
+          Icons.sensors,
+          st['streaming'] == true,
+          tallyProgramColor,
+          st['streaming'] == true ? tr('No ar') : tr('Transmitir'),
+        ),
+      'toggle_record' => (
+          Icons.fiber_manual_record,
+          st['recording'] == true,
+          tallyProgramColor,
+          st['recording'] == true ? tr('Gravando') : tr('Gravar'),
+        ),
+      'toggle_replay' => (
+          Icons.replay_circle_filled,
+          st['replayBuffer'] == true,
+          null,
+          'Replay',
+        ),
+      'save_replay' => (Icons.save_alt, false, null, tr('Salvar replay')),
+      'toggle_mute' => (
+          audio?['muted'] == true ? Icons.volume_off : Icons.volume_up,
+          audio?['muted'] == true,
+          tallyProgramColor,
+          source?.isNotEmpty == true ? source! : tr('Áudio'),
+        ),
+      'toggle_source' => (
+          Icons.layers,
+          false,
+          null,
+          source?.isNotEmpty == true ? source! : tr('Fonte'),
+        ),
+      _ => (Icons.videocam, false, null, 'Streamlabs'),
+    };
+
+    return look.tile(
+      active: active,
+      activeColor: color,
+      icon: look.hasOwnIcon ? look.icon() : Icon(icon, size: 30),
+      label: look.ownLabel ?? label,
+    );
+  }
+}
