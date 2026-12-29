@@ -26,6 +26,9 @@ class _TriggersPageState extends State<TriggersPage> {
         'startup': tr('Quando o DroidDeck iniciar'),
         'tally_on': tr('Quando um alvo do tally entrar no ar'),
         'tally_off': tr('Quando um alvo do tally sair do ar'),
+        'meeting_start': tr('Quando entrar em reunião (Teams)'),
+        'meeting_end': tr('Quando sair da reunião (Teams)'),
+        'variable_changed': tr('Quando uma variável mudar'),
       };
 
   @override
@@ -113,6 +116,8 @@ class _TriggersPageState extends State<TriggersPage> {
       'schedule' => '${t['time'] ?? '--:--'} · ${_daysText(t['days'] as String?)}',
       'app_start' || 'app_exit' => '${events[event]}: ${t['app'] ?? ''}',
       'tally_on' || 'tally_off' => '${events[event]}: ${t['targetLabel'] ?? t['target'] ?? ''}',
+      'variable_changed' => '${events[event]}: ${t['variable'] ?? ''}'
+          '${(t['variableValue'] as String?)?.isNotEmpty == true ? ' = ${t['variableValue']}' : ''}',
       _ => events[event] ?? event,
     };
     return '$when → ${_buttonName(t)}';
@@ -226,10 +231,12 @@ class _TriggerDialogState extends State<_TriggerDialog> {
 
   String get _event => _t['event'] as String? ?? 'schedule';
 
-  /// "perfil|botão" de todos os botões com ação.
+  /// "perfil|botão" de todos os botões com ação (ou passos em ciclo).
   Map<String, String> get _buttons => {
         for (final p in widget.profiles)
-          for (final b in p.buttons.where((b) => b.action != null && b.action!.type != 'none'))
+          for (final b in p.buttons.where((b) =>
+              (b.action != null && b.action!.type != 'none') ||
+              (b.steps != null && b.steps!.isNotEmpty)))
             '${p.id}|${b.id}':
                 '${p.name} · ${b.label?.isNotEmpty == true ? b.label : tr('sem rótulo')}',
       };
@@ -384,7 +391,8 @@ class _TriggerDialogState extends State<_TriggerDialog> {
         (!(_event == 'app_start' || _event == 'app_exit') ||
             (_t['app'] as String? ?? '').isNotEmpty) &&
         (!(_event == 'tally_on' || _event == 'tally_off') ||
-            (_t['target'] as String? ?? '').isNotEmpty);
+            (_t['target'] as String? ?? '').isNotEmpty) &&
+        (_event != 'variable_changed' || (_t['variable'] as String? ?? '').isNotEmpty);
     return AlertDialog(
       title: Text(tr('Automação')),
       content: SizedBox(
@@ -426,6 +434,11 @@ class _TriggerDialogState extends State<_TriggerDialog> {
                     _t['targetLabel'] = label;
                   }),
                 ),
+              ],
+              if (_event == 'variable_changed') ...[
+                _text('variable', tr('Nome da variável'), hint: 'placar'),
+                _text('variableValue', tr('Valor esperado (opcional)'),
+                    help: tr('Vazio = dispara em qualquer mudança da variável.')),
               ],
               const SizedBox(height: 12),
               DropdownButtonFormField<String>(

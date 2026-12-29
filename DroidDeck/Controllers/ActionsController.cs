@@ -60,5 +60,9 @@ namespace DroidDeck.Controllers
         [HttpGet("windows/audio-devices")]
         public IActionResult AudioDevices([FromQuery] string? kind, [FromQuery] bool optional = false) =>
             Ok(Actions.Providers.WindowsProvider.AudioDevices(kind == "input", optional));
+
+        /// <summary>Monitores fisicos disponiveis para controle via DDC/CI.</summary>
+        [HttpGet("monitor/list")]
+        public IActionResult Monitors() => Ok(Actions.Providers.MonitorProvider.ListOptions());
     }
 }

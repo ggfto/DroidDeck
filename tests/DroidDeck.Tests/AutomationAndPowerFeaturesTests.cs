@@ -10,8 +10,10 @@ using System.Threading.Tasks;
 using DroidDeck.Actions;
 using DroidDeck.Actions.Providers;
 using DroidDeck.Auth;
+using DroidDeck.Lib;
 using DroidDeck.Models;
 using DroidDeck.Services;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
 
@@ -180,6 +182,74 @@ namespace DroidDeck.Tests
             finally
             {
                 await client.PostAsJsonAsync($"/api/remote/variable/{varName}", new { op = "delete" });
+            }
+        }
+
+        [Fact]
+        public void MonitorBrightness_ParseiaCodigosDeEntradaEIndice()
+        {
+            Assert.True(MonitorBrightness.TryParseInputCode("hdmi1", out var c));
+            Assert.Equal(0x11u, c);
+            Assert.True(MonitorBrightness.TryParseInputCode("dp1", out c));
+            Assert.Equal(0x0Fu, c);
+            Assert.True(MonitorBrightness.TryParseInputCode("usbc", out c));
+            Assert.Equal(0x1Bu, c);
+            Assert.True(MonitorBrightness.TryParseInputCode("0x12", out c));
+            Assert.Equal(0x12u, c);
+            Assert.True(MonitorBrightness.TryParseInputCode("15", out c));
+            Assert.Equal(15u, c);
+            Assert.False(MonitorBrightness.TryParseInputCode("invalido", out _));
+
+            Assert.Null(MonitorBrightness.ParseMonitorIndex("all"));
+            Assert.Null(MonitorBrightness.ParseMonitorIndex(""));
+            Assert.Equal(0, MonitorBrightness.ParseMonitorIndex("0"));
+            Assert.Equal(2, MonitorBrightness.ParseMonitorIndex("2"));
+        }
+
+        [Fact]
+        public async Task TriggerService_DisparaEmReuniaoEMudancaDeVariavel()
+        {
+            var cfg = new StreamDeckConfigService(NullLogger<StreamDeckConfigService>.Instance);
+            var toggles = new ButtonToggleService(NullLogger<ButtonToggleService>.Instance);
+            var fired = new List<string>();
+            var spy = new SpyProvider(ctx => fired.Add(ctx.Get("tag")));
+            var exec = new ActionExecutorService(NullLogger<ActionExecutorService>.Instance, new[] { spy });
+            var cond = new Conditions(new ServiceCollection().BuildServiceProvider());
+            var svc = new TriggerService(cfg, toggles, exec, cond, NullLogger<TriggerService>.Instance);
+
+            var pid = "p_trig_" + Guid.NewGuid().ToString("N")[..6];
+            var prevTriggers = svc.GetAll();
+            try
+            {
+                cfg.SaveProfile(new DeckProfile
+                {
+                    Id = pid,
+                    Name = "TrigTest",
+                    Buttons = new List<DeckButton>
+                    {
+                        new() { Id = "b_start", Action = new DeckAction { Type = "spy", Parameters = new() { ["tag"] = "m_start" } } },
+                        new() { Id = "b_end", Action = new DeckAction { Type = "spy", Parameters = new() { ["tag"] = "m_end" } } },
+                        new() { Id = "b_var", Action = new DeckAction { Type = "spy", Parameters = new() { ["tag"] = "v_hit" } } },
+                    },
+                });
+                svc.SaveAll(new List<TriggerService.Trigger>
+                {
+                    new() { Id = "t1", Event = "meeting_start", ProfileId = pid, ButtonId = "b_start", Enabled = true },
+                    new() { Id = "t2", Event = "meeting_end", ProfileId = pid, ButtonId = "b_end", Enabled = true },
+                    new() { Id = "t3", Event = "variable_changed", Variable = "status", VariableValue = "go", ProfileId = pid, ButtonId = "b_var", Enabled = true },
+                });
+
+                await svc.OnMeetingChangedAsync(true);
+                await svc.OnMeetingChangedAsync(false);
+                await svc.OnVariableChangedAsync("status", "stop"); // nao bate valor
+                await svc.OnVariableChangedAsync("status", "GO");   // bate case-insensitive
+
+                Assert.Equal(new[] { "m_start", "m_end", "v_hit" }, fired);
+            }
+            finally
+            {
+                svc.SaveAll(prevTriggers);
+                cfg.DeleteProfile(pid);
             }
         }
     }

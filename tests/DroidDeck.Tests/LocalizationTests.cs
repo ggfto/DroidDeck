@@ -166,7 +166,7 @@ namespace DroidDeck.Tests
             "Discord", "OBS Studio", "Soundboard", "Windows", "Home Assistant", "Spotify", "Twitch", "YouTube", "Streaming",
             "Script", "Voicemeeter", "Elgato Key Light", "Philips Hue", "Govee", "MQTT", "Streamer.bot", "VTube Studio",
             "vMix", "Companion", "mAirList", "RadioDJ", "Streamlabs Desktop", "Microsoft Teams", "Zoom", "Google Meet",
-            "Slack",
+            "Slack", "Monitor (DDC/CI)",
         };
 
         // Exemplos, unidades e termos tecnicos: ficam iguais em qualquer idioma.
@@ -179,6 +179,7 @@ namespace DroidDeck.Tests
             "OSC", "TCP", "UDP", "ms", "/ch/01/mix/on", "i:1", "PLAY", "SetText", "Input=1&SelectedName=Titulo&Value=Oi",
             "PLAYLIST 1 NEXT", "RefreshEvents",
             ":calendar:", "HEX (#RRGGBB)", "RGB (r, g, b)", "HSL (h, s%, l%)", "0",
+            "HDMI 1", "HDMI 2", "DisplayPort 1", "DisplayPort 2", "USB-C", "DVI", "VGA", "0x11",
             // Nomes das teclas (o que esta impresso no teclado).
             "Alt", "Backspace", "Ctrl", "Delete", "End", "Enter", "Esc", "Home", "Insert", "Page Down", "Page Up", "Shift", "Tab",
             "F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12",

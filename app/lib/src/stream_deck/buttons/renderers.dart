@@ -38,6 +38,7 @@ const Map<String, ButtonRenderer> _renderers = {
   'streamlabs': StreamlabsButtonRenderer(),
   'slack': SlackButtonRenderer(),
   'variable': VariableButtonRenderer(),
+  'monitor': MonitorButtonRenderer(),
 };
 
 ButtonRenderer rendererFor(String? type) =>

@@ -1,6 +1,7 @@
 import 'package:droiddeck/core/core.dart';
 import 'package:droiddeck/src/services/signalr_service.dart';
 import 'package:droiddeck/src/stream_deck/actions/action_schema.dart';
+import 'package:droiddeck/src/stream_deck/actions/hotkey_recorder.dart';
 import 'package:droiddeck/src/config/integrations_page.dart';
 import 'package:flutter/material.dart';
 
@@ -29,6 +30,7 @@ class _SchemaActionFormState extends State<SchemaActionForm> {
   final Map<String, List<FieldOption>> _options = {};
   final Map<String, String> _errors = {};
   final Set<String> _loading = {};
+  int _recordRev = 0;
 
   @override
   void initState() {
@@ -157,14 +159,38 @@ class _SchemaActionFormState extends State<SchemaActionForm> {
         border: const OutlineInputBorder(),
       );
 
-  Widget _text(ActionField f, {int maxLines = 1}) => TextFormField(
-        key: ValueKey('f_${f.key}'),
-        initialValue: _values[f.key] ?? '',
-        minLines: maxLines > 1 ? 3 : 1,
-        maxLines: maxLines,
-        decoration: _decoration(f),
-        onChanged: (v) => _set(f.key, v),
-      );
+  Widget _text(ActionField f, {int maxLines = 1}) {
+    final isHotkeyField = widget.schema.type == 'hotkey' && f.key == 'keys';
+    return TextFormField(
+      key: ValueKey('f_${f.key}${isHotkeyField ? '_$_recordRev' : ''}'),
+      initialValue: _values[f.key] ?? '',
+      minLines: maxLines > 1 ? 3 : 1,
+      maxLines: maxLines,
+      decoration: _decoration(
+        f,
+        suffix: isHotkeyField
+            ? IconButton(
+                tooltip: tr('Gravar atalho'),
+                icon: const Icon(Icons.keyboard_alt_outlined),
+                onPressed: () async {
+                  final recorded = await showHotkeyRecorderDialog(
+                    context,
+                    initial: _values[f.key] ?? '',
+                  );
+                  if (recorded != null && mounted) {
+                    setState(() {
+                      _recordRev++;
+                      _values[f.key] = recorded;
+                    });
+                    _emit();
+                  }
+                },
+              )
+            : null,
+      ),
+      onChanged: (v) => _set(f.key, v),
+    );
+  }
 
   Widget _number(ActionField f) {
     final current = double.tryParse(_values[f.key] ?? '') ?? f.min ?? 0;

@@ -136,7 +136,7 @@ namespace DroidDeck.Controllers
                 case "app":
                     return AppVolume(P(p, "app"), value);
                 case "monitor":
-                    return Monitor(value);
+                    return Monitor(value, MonitorBrightness.ParseMonitorIndex(P(p, "monitor")));
                 case "media":
                     return await Media(value);
                 case "obs":
@@ -202,11 +202,11 @@ namespace DroidDeck.Controllers
 #endif
         }
 
-        private static SliderState? Monitor(int? value)
+        private static SliderState? Monitor(int? value, int? monitorIndex = null)
         {
-            if (value.HasValue && !MonitorBrightness.Set(Math.Min(value.Value, 100)))
+            if (value.HasValue && !MonitorBrightness.Set(Math.Min(value.Value, 100), monitorIndex))
                 throw new InvalidOperationException(L.T("Nenhum monitor aceitou o brilho (ative o DDC/CI no menu do monitor)."));
-            var current = value ?? MonitorBrightness.Get();
+            var current = value ?? MonitorBrightness.Get(monitorIndex);
             return current == null ? null : new SliderState(current.Value, false, L.T("Brilho"));
         }
 

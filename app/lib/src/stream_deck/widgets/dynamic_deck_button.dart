@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:droiddeck/src/stream_deck/actions/action_catalog.dart';
 
 import '../buttons/colors.dart';
+import 'dial_deck_button.dart';
 import 'dictation_deck_button.dart';
 import 'info_deck_button.dart';
 import 'editor/info_section.dart';
@@ -137,6 +138,14 @@ class DynamicDeckButton extends StatelessWidget {
     // Controle deslizante de volume.
     if (sliderTypes.contains(button.dynamicType)) {
       return SliderDeckButton(
+        button: button,
+        onTap: onTap,
+        onLongPress: onLongPress,
+        interactive: !WebMode.configurator,
+      );
+    }
+    if (nativeDialTypes.contains(button.dynamicType)) {
+      return DialDeckButton(
         button: button,
         onTap: onTap,
         onLongPress: onLongPress,

@@ -6,6 +6,7 @@ using System.Linq;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using DroidDeck.Integrations;
 using DroidDeck.Lib;
 using DroidDeck.Models;
 using Microsoft.Extensions.Hosting;
@@ -43,13 +44,22 @@ namespace DroidDeck.Services
             /// <summary>Alvo do tally e o nome dele quando foi escolhido (o id de uma entrada do vMix nao diz nada).</summary>
             public string? Target { get; set; }
             public string? TargetLabel { get; set; }
+
+            /// <summary>Nome da variavel customizada e valor esperado (opcional) para variable_changed.</summary>
+            public string? Variable { get; set; }
+            public string? VariableValue { get; set; }
+
             public string? ProfileId { get; set; }
             public string? ButtonId { get; set; }
             /// <summary>Condicao extra (mesma da multi-acao), ex.: so se o OBS estiver aberto.</summary>
             public StepCondition? If { get; set; }
         }
 
-        public static readonly string[] Events = { "schedule", "app_start", "app_exit", "resume", "startup", "tally_on", "tally_off" };
+        public static readonly string[] Events =
+        {
+            "schedule", "app_start", "app_exit", "resume", "startup",
+            "tally_on", "tally_off", "meeting_start", "meeting_end", "variable_changed",
+        };
 
         private static readonly TimeSpan Tick = TimeSpan.FromSeconds(2);
         private static readonly JsonSerializerOptions Json = new()
@@ -61,6 +71,7 @@ namespace DroidDeck.Services
 
         private readonly StreamDeckConfigService _config;
         private readonly ButtonToggleService _toggles;
+        private readonly ButtonStepService? _steps;
         private readonly ActionExecutorService _executor;
         private readonly Conditions _conditions;
         private readonly ILogger<TriggerService> _logger;
@@ -75,10 +86,12 @@ namespace DroidDeck.Services
 
         public TriggerService(StreamDeckConfigService config, ButtonToggleService toggles,
             ActionExecutorService executor, Conditions conditions, ILogger<TriggerService> logger,
-            TallyService? tally = null)
+            TallyService? tally = null, TeamsIntegration? teams = null, VariableService? variables = null,
+            ButtonStepService? steps = null)
         {
             _config = config;
             _toggles = toggles;
+            _steps = steps;
             _executor = executor;
             _conditions = conditions;
             _logger = logger;
@@ -89,11 +102,27 @@ namespace DroidDeck.Services
                 // Na hora, sem esperar a volta de 2 s: a luz de "no ar" acende junto com o tally.
                 tally.TargetChanged += (target, previous) => _ = SafeTallyChangedAsync(target.Id, previous, target.State);
             }
+            if (teams != null)
+                teams.MeetingChanged += inMeeting => _ = SafeMeetingChangedAsync(inMeeting);
+            if (variables != null)
+                variables.VariableChanged += (name, val) => _ = SafeVariableChangedAsync(name, val);
         }
 
         private async Task SafeTallyChangedAsync(string id, string previous, string current)
         {
             try { await OnTallyChangedAsync(id, previous, current); }
+            catch (Exception ex) { _logger.LogWarning("Gatilhos: {Message}", ex.Message); }
+        }
+
+        private async Task SafeMeetingChangedAsync(bool inMeeting)
+        {
+            try { await OnMeetingChangedAsync(inMeeting); }
+            catch (Exception ex) { _logger.LogWarning("Gatilhos: {Message}", ex.Message); }
+        }
+
+        private async Task SafeVariableChangedAsync(string name, string? value)
+        {
+            try { await OnVariableChangedAsync(name, value); }
             catch (Exception ex) { _logger.LogWarning("Gatilhos: {Message}", ex.Message); }
         }
 
@@ -105,6 +134,24 @@ namespace DroidDeck.Services
             if (wasOn == isOn) return;
             var eventName = isOn ? "tally_on" : "tally_off";
             await FireAsync(t => t.Event == eventName && t.Target == id);
+        }
+
+        /// <summary>Entrou ou saiu de uma reuniao (Microsoft Teams).</summary>
+        public Task OnMeetingChangedAsync(bool inMeeting)
+        {
+            var eventName = inMeeting ? "meeting_start" : "meeting_end";
+            return FireAsync(t => t.Event == eventName);
+        }
+
+        /// <summary>Uma variavel customizada mudou de valor.</summary>
+        public Task OnVariableChangedAsync(string name, string? value)
+        {
+            var norm = VariableService.NormalizeName(name);
+            return FireAsync(t =>
+                t.Event == "variable_changed" &&
+                string.Equals(VariableService.NormalizeName(t.Variable), norm, StringComparison.OrdinalIgnoreCase) &&
+                (string.IsNullOrWhiteSpace(t.VariableValue) ||
+                 string.Equals((value ?? "").Trim(), t.VariableValue.Trim(), StringComparison.OrdinalIgnoreCase)));
         }
 
         private static string FilePath => Path.Combine(AppPaths.RoamingDir, "triggers.json");
@@ -217,7 +264,9 @@ namespace DroidDeck.Services
                 _logger.LogWarning("Gatilho '{Name}': o botao nao existe mais", t.Name ?? t.Id);
                 return false;
             }
-            var action = button.Toggle ? _toggles.Press(button) : button.Action;
+            var action = (button.Steps != null && button.Steps.Count > 0 && _steps != null)
+                ? _steps.Press(button)
+                : (button.Toggle ? _toggles.Press(button) : button.Action);
             if (action != null) await _executor.ExecuteActionAsync(action, button.Id);
             return true;
         }

@@ -44,6 +44,7 @@ class InfoSection extends StatelessWidget {
     'command': 'Saída de um comando (PC)',
     'url': 'Valor de uma URL (PC)',
     'volume_slider': 'Controle deslizante (volume, brilho, música)',
+    'dial': 'Dial rotativo (volume, brilho, variável)',
     'notifications': 'Notificações do Windows',
     'ai_usage': 'Uso de IA (Claude, Codex, OpenCode, Antigravity, LiteLLM, FreeLLMAPI)',
     'ai_sessions': 'Sessões de IA',
@@ -498,6 +499,8 @@ class InfoSection extends StatelessWidget {
                       'guarda no PC (entrada, saída e cache).')),
         ];
       case 'volume_slider':
+      case 'dial':
+        final isDial = type == 'dial';
         final target = _p('target', 'output');
         // Trocar o alvo limpa os campos do alvo anterior (uma lâmpada não serve ao OBS).
         void setTarget(String? v) => onChanged(type, {'target': v ?? 'output'});
@@ -507,7 +510,7 @@ class InfoSection extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.only(top: 12),
             child: DropdownButtonFormField<String>(
-              key: ValueKey('slider_target_$target'),
+              key: ValueKey('slider_target_${type}_$target'),
               initialValue: target,
               isExpanded: true,
               decoration: InputDecoration(
@@ -521,7 +524,10 @@ class InfoSection extends StatelessWidget {
                 DropdownMenuItem(value: 'obs', child: Text(tr('Volume de uma fonte do OBS'))),
                 DropdownMenuItem(value: 'discord_user', child: Text(tr('Volume de uma pessoa no Discord'))),
                 DropdownMenuItem(value: 'monitor', child: Text(tr('Brilho do monitor'))),
-                DropdownMenuItem(value: 'media', child: Text(tr('Posição da música'))),
+                if (!isDial)
+                  DropdownMenuItem(value: 'media', child: Text(tr('Posição da música'))),
+                if (isDial)
+                  DropdownMenuItem(value: 'variable', child: Text(tr('Variável personalizada'))),
                 DropdownMenuItem(value: 'tuya', child: Text(tr('Brilho de lâmpada Smart Life (Tuya)'))),
                 DropdownMenuItem(value: 'homeassistant', child: Text(tr('Brilho de luz do Home Assistant'))),
                 DropdownMenuItem(value: 'hue', child: Text(tr('Brilho de luz Philips Hue'))),
@@ -531,6 +537,12 @@ class InfoSection extends StatelessWidget {
               onChanged: setTarget,
             ),
           ),
+          if (target == 'variable') ...[
+            _field('variable', tr('Nome da variável'), hint: 'placar'),
+            _field('step', tr('Passo por giro'), hint: '1', number: true),
+            _field('min', tr('Mínimo do arco'), hint: '0', number: true),
+            _field('max', tr('Máximo do arco'), hint: '100', number: true),
+          ],
           if (target == 'app')
             _field('app', tr('Processo do aplicativo'),
                 hint: 'Spotify', help: tr('Nome do processo, sem .exe (Spotify, chrome, Discord).')),
@@ -562,16 +574,19 @@ class InfoSection extends StatelessWidget {
           if (target == 'govee') remote('ip', tr('Luz'), '/api/govee/devices'),
           if (target == 'keylight')
             _field('host', tr('Endereço da Key Light'), hint: '192.168.0.50'),
-          if (target == 'monitor')
-            _note(tr('Muda todos os monitores juntos. Monitor externo precisa do DDC/CI '
-                'ligado no menu dele.')),
+          if (target == 'monitor') ...[
+            remote('monitor', tr('Monitor'), '/api/actions/monitor/list',
+                help: tr('Monitor externo precisa do DDC/CI ativado no menu OSD.')),
+          ],
           if (target == 'media')
             _note(tr('Arraste para avançar ou voltar na faixa que está tocando no PC.')),
           Padding(
             padding: const EdgeInsets.only(top: 8),
             child: Text(
-              tr('Arraste o dedo no botão. Deixe o botão mais largo ou mais alto em "Tamanho" '
-                  'para ter mais precisão.'),
+              isDial
+                  ? tr('Arraste para girar o dial; toque no centro para executar a ação do botão.')
+                  : tr('Arraste o dedo no botão. Deixe o botão mais largo ou mais alto em "Tamanho" '
+                      'para ter mais precisão.'),
               style: TextStyle(fontSize: 12, color: Colors.grey[500]),
             ),
           ),

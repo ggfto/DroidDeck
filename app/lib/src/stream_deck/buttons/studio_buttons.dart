@@ -370,3 +370,44 @@ class VariableButtonRenderer extends ButtonRenderer {
     );
   }
 }
+
+/// Monitor (DDC/CI): brilho fixo, ajuste +/- ou troca de entrada de vídeo.
+class MonitorButtonRenderer extends ButtonRenderer {
+  const MonitorButtonRenderer();
+
+  static String _inputName(String raw) => switch (raw.toLowerCase()) {
+        'hdmi1' => 'HDMI 1',
+        'hdmi2' => 'HDMI 2',
+        'dp1' => 'DisplayPort 1',
+        'dp2' => 'DisplayPort 2',
+        'usbc' => 'USB-C',
+        'dvi1' => 'DVI',
+        'vga1' => 'VGA',
+        _ => raw.toUpperCase(),
+      };
+
+  @override
+  Widget build(ButtonLook look) {
+    final (IconData icon, String label) = switch (look.op('setbrightness')) {
+      'setbrightness' => (Icons.brightness_6, '${look.params['brightness'] ?? '70'}%'),
+      'adjustbrightness' => (
+          (int.tryParse(look.params['delta'] ?? '10') ?? 10) >= 0
+              ? Icons.brightness_high
+              : Icons.brightness_low,
+          '${(int.tryParse(look.params['delta'] ?? '10') ?? 10) >= 0 ? '+' : ''}${look.params['delta'] ?? '10'}%',
+        ),
+      'setinput' => (
+          Icons.settings_input_hdmi,
+          look.params['input'] == 'custom'
+              ? (look.params['customCode'] ?? 'Input')
+              : _inputName(look.params['input'] ?? 'hdmi1'),
+        ),
+      _ => (Icons.monitor, 'Monitor'),
+    };
+    return look.tile(
+      active: false,
+      icon: look.hasOwnIcon ? look.icon() : Icon(icon, size: 30),
+      label: look.ownLabel ?? label,
+    );
+  }
+}

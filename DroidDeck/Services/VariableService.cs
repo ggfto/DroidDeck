@@ -29,6 +29,9 @@ namespace DroidDeck.Services
         private readonly object _lock = new();
         private readonly Dictionary<string, string> _values;
 
+        /// Disparado quando uma variavel customizada e alterada (valor) ou apagada (null).
+        public event Action<string, string?>? VariableChanged;
+
         public VariableService(ILogger<VariableService> logger, IHubContext<DeckHub>? hub = null)
         {
             _logger = logger;
@@ -65,6 +68,7 @@ namespace DroidDeck.Services
                 Save();
             }
             _ = BroadcastAsync();
+            VariableChanged?.Invoke(k, value ?? "");
             return value ?? "";
         }
 
@@ -87,6 +91,7 @@ namespace DroidDeck.Services
                 Save();
             }
             _ = BroadcastAsync();
+            VariableChanged?.Invoke(k, next);
             return next;
         }
 
@@ -104,6 +109,7 @@ namespace DroidDeck.Services
                 Save();
             }
             _ = BroadcastAsync();
+            VariableChanged?.Invoke(k, next);
             return next;
         }
 
@@ -120,6 +126,7 @@ namespace DroidDeck.Services
                 Save();
             }
             _ = BroadcastAsync();
+            VariableChanged?.Invoke(k, next);
             return next;
         }
 
@@ -133,7 +140,11 @@ namespace DroidDeck.Services
                 removed = _values.Remove(k);
                 if (removed) Save();
             }
-            if (removed) _ = BroadcastAsync();
+            if (removed)
+            {
+                _ = BroadcastAsync();
+                VariableChanged?.Invoke(k, null);
+            }
             return removed;
         }
 

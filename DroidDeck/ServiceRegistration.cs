@@ -75,7 +75,10 @@ namespace DroidDeck
             // Ações próprias do Windows (dispositivo de áudio padrão, travar, suspender):
             // fora do Windows nem entram no seletor (ver Lib/PlatformInfo).
             if (Lib.PlatformInfo.IsWindows)
+            {
                 services.AddSingleton<IActionProvider, WindowsProvider>();
+                services.AddSingleton<IActionProvider, MonitorProvider>();
+            }
             services.AddSingleton<IActionProvider, ProcessProvider>();
             services.AddSingleton<IActionProvider, HttpProvider>();
             services.AddSingleton<IActionProvider, NetworkProvider>();

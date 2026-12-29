@@ -50,6 +50,9 @@ namespace DroidDeck.Integrations
 
         public TeamsMeetingState Meeting => _meeting;
 
+        /// Disparado quando entra (true) ou sai (false) de uma reuniao no Teams.
+        public event Action<bool>? MeetingChanged;
+
         public override IntegrationStatus GetStatus() => new()
         {
             Connected = _connected,
@@ -163,8 +166,10 @@ namespace DroidDeck.Integrations
                 }
                 if (_connected)
                 {
+                    var wasInMeeting = _meeting.InMeeting;
                     _connected = false;
                     _meeting = new(false, false, false, false, false, false, false);
+                    if (wasInMeeting) MeetingChanged?.Invoke(false);
                     await BroadcastAsync();
                 }
                 if (!_reconnect.IsCancellationRequested)
@@ -194,7 +199,10 @@ namespace DroidDeck.Integrations
                     Set(("token", refreshed));
                 if (state != null && state != _meeting)
                 {
+                    var prevInMeeting = _meeting.InMeeting;
                     _meeting = state;
+                    if (prevInMeeting != state.InMeeting)
+                        MeetingChanged?.Invoke(state.InMeeting);
                     _ = BroadcastAsync();
                 }
             }, ct);
