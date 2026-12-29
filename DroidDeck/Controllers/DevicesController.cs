@@ -33,10 +33,25 @@ namespace DroidDeck.Controllers
         [HttpPost("api/pairing/claim")]
         public IActionResult Claim([FromBody] ClaimRequest? body)
         {
-            var remoteIp = HttpContext.Connection.RemoteIpAddress?.ToString();
-            var device = PairedDeviceStore.Create(body?.Name, body?.Platform, remoteIp);
             var httpsPort = PairingInfo.HttpsPort;
             var fp = httpsPort > 0 ? LocalTlsCertProvider.GetFingerprintSha256() : null;
+
+            // Se o cliente ja usa uma chave individual, nao cria registro duplicado no PC:
+            // apenas confirma a conexao e devolve porta HTTPS + fingerprint.
+            var existingId = User?.FindFirst("device_id")?.Value;
+            if (!string.IsNullOrEmpty(existingId))
+            {
+                return Ok(new
+                {
+                    id = existingId,
+                    alreadyClaimed = true,
+                    httpsPort = fp != null ? httpsPort : 0,
+                    certFingerprint = fp,
+                });
+            }
+
+            var remoteIp = HttpContext.Connection.RemoteIpAddress?.ToString();
+            var device = PairedDeviceStore.Create(body?.Name, body?.Platform, remoteIp);
             return Ok(new
             {
                 id = device.Id,

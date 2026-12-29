@@ -1,3 +1,4 @@
+import 'package:droiddeck/src/config/pc_switcher.dart';
 import 'package:droiddeck/src/connection/browser_url.dart';
 import 'package:droiddeck/src/connection/pc_store.dart';
 import 'package:droiddeck/src/connection/pinned_http.dart';
@@ -106,6 +107,11 @@ class SplashPageState extends State<SplashPage> {
       // Initialize SignalR with the configured URL (use local variable, not client.baseUrl)
       final signalR = Injector.get<SignalRService>();
       await signalR.init(baseUrl, apiKey: apiKey);
+
+      // Auto-upgrade silencioso de celulares ja pareados em HTTP (4787) para HTTPS pinado (4788).
+      if (currentPc != null && !currentPc.usesHttps && !baseUrl.contains('127.0.0.1')) {
+        tryUpgradeToHttps(currentPc);
+      }
 
       if (!mounted) return; // o widget pode ter sido descartado durante o await
       Navigator.of(context).pushReplacementNamed('/home');

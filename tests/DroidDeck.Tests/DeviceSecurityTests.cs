@@ -131,10 +131,22 @@ namespace DroidDeck.Tests
 
             try
             {
-                // Chave individual autentica endpoints protegidos normalmente.
+                // Chave individual autentica endpoints protegidos normalmente e /api/system/info expoe HTTPS.
                 using var deviceClient = MakeClient(deviceKey, host: "192.168.1.50:4787");
                 var pingAuth = await deviceClient.GetAsync("/api/system/info");
                 Assert.Equal(HttpStatusCode.OK, pingAuth.StatusCode);
+                var infoJson = await pingAuth.Content.ReadFromJsonAsync<JsonElement>();
+                Assert.True(infoJson.GetProperty("httpsPort").GetInt32() > 0);
+                Assert.Equal(64, infoJson.GetProperty("certFingerprint").GetString()!.Length);
+
+                // Re-chamar /api/pairing/claim com chave individual nao cria dispositivo duplicado.
+                var countBefore = PairedDeviceStore.List().Count;
+                var reClaim = await deviceClient.PostAsJsonAsync("/api/pairing/claim", new { name = "Moto Test", platform = "android" });
+                Assert.Equal(HttpStatusCode.OK, reClaim.StatusCode);
+                var reClaimJson = await reClaim.Content.ReadFromJsonAsync<JsonElement>();
+                Assert.True(reClaimJson.GetProperty("alreadyClaimed").GetBoolean());
+                Assert.Equal(deviceId, reClaimJson.GetProperty("id").GetString());
+                Assert.Equal(countBefore, PairedDeviceStore.List().Count);
 
                 // Mas listar/revogar dispositivos a partir de host remoto retorna 403.
                 var remoteList = await deviceClient.GetAsync("/api/devices");

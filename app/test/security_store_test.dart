@@ -44,6 +44,29 @@ void main() {
 
     expect(pc.usesHttps, isTrue);
     expect(pc.baseUrl, 'https://192.168.1.99:4788');
+
+    // Upgrade de um PC ja salvo em HTTP preserva id/nome e promove para HTTPS pinado.
+    final legacy = await PcStore.upsert(
+      ip: '192.168.1.77',
+      port: '4787',
+      apiKey: 'master-key',
+      name: 'PC Trabalho',
+    );
+    expect(legacy.usesHttps, isFalse);
+
+    final upgraded = await PcStore.upsert(
+      ip: legacy.ip,
+      port: legacy.port,
+      apiKey: 'device-key-77',
+      name: legacy.name,
+      httpsPort: '4788',
+      certFingerprint: fp,
+    );
+    expect(upgraded.id, legacy.id);
+    expect(upgraded.name, 'PC Trabalho');
+    expect(upgraded.usesHttps, isTrue);
+    expect(upgraded.baseUrl, 'https://192.168.1.77:4788');
+    expect(await SecureKeyStore.readPcKey(upgraded.id), 'device-key-77');
   });
 
   test('PinnedTls.matchesPin valida host e SHA-256 exatos e rejeita divergências', () {

@@ -1,6 +1,7 @@
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
+using DroidDeck.Auth;
 using DroidDeck.Hubs;
 using DroidDeck.Lib;
 using DroidDeck.Services;
@@ -46,13 +47,20 @@ namespace DroidDeck.Controllers
         [HttpGet("api/system/apps")]
         public IActionResult Apps() => Ok(ForegroundWatcher.RunningApps());
 
-        /// <summary>Nome do PC e versao: o celular usa para identificar cada PC pareado.</summary>
+        /// <summary>Nome do PC, versao e metadados do HTTPS local (para auto-upgrade de celulares ja pareados).</summary>
         [HttpGet("api/system/info")]
-        public IActionResult Info() => Ok(new
+        public IActionResult Info()
         {
-            name = System.Environment.MachineName,
-            version = typeof(LibraryController).Assembly.GetName().Version?.ToString(3),
-        });
+            var httpsPort = PairingInfo.HttpsPort;
+            var fp = httpsPort > 0 ? LocalTlsCertProvider.GetFingerprintSha256() : null;
+            return Ok(new
+            {
+                name = System.Environment.MachineName,
+                version = typeof(LibraryController).Assembly.GetName().Version?.ToString(3),
+                httpsPort = fp != null ? httpsPort : 0,
+                certFingerprint = fp,
+            });
+        }
 
         // ---- Backup ----
 

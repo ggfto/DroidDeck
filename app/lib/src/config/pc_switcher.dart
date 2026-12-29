@@ -3,7 +3,7 @@ import 'package:droiddeck/src/connection/pinned_http.dart';
 import 'package:droiddeck/src/connection/usb_route.dart';
 import 'package:droiddeck/src/connection/pc_store.dart';
 import 'package:droiddeck/src/services/signalr_service.dart';
-import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb, TargetPlatform;
 import 'package:flutter/material.dart';
 
 /// Troca o PC em uso e reabre o app nele (deck, catálogo e estados vêm do novo PC).
@@ -14,8 +14,84 @@ Future<void> switchToPc(BuildContext context, SavedPc pc) async {
   client.setBaseUrl(baseUrl);
   client.setApiKey(pc.apiKey);
   await Injector.get<SignalRService>().updateUrl(baseUrl, apiKey: pc.apiKey);
+  if (!pc.usesHttps && !baseUrl.contains('127.0.0.1')) {
+    tryUpgradeToHttps(pc);
+  }
   if (context.mounted) {
     Navigator.of(context).pushNamedAndRemoveUntil('/home', (_) => false);
+  }
+}
+
+/// Tenta promover automaticamente um PC ja pareado em HTTP (4787) para HTTPS pinado (4788)
+/// + chave individual do aparelho (TOFU sobre a sessao ja autenticada). Se a porta HTTPS
+/// estiver bloqueada no firewall ou o PC for antigo, mantem o HTTP sem afetar o uso.
+Future<SavedPc?> tryUpgradeToHttps(SavedPc pc) async {
+  if (kIsWeb || pc.usesHttps) return null;
+  final apiKey = pc.apiKey;
+  if (apiKey == null || apiKey.isEmpty) return null;
+  if (pc.ip == '127.0.0.1' || pc.ip.toLowerCase() == 'localhost') return null;
+
+  try {
+    final infoResp = await Dio(BaseOptions(
+      connectTimeout: const Duration(seconds: 3),
+      receiveTimeout: const Duration(seconds: 3),
+      headers: {'X-API-KEY': apiKey},
+    )).get('http://${pc.ip}:${pc.port}/api/system/info');
+
+    if (infoResp.data is! Map) return null;
+    final info = Map<String, dynamic>.from(infoResp.data as Map);
+    final httpsPortNum = (info['httpsPort'] as num?)?.toInt() ?? 0;
+    final fp = (info['certFingerprint'] as String? ?? '').trim();
+    if (httpsPortNum <= 0 || fp.length < 64) return null;
+
+    final httpsPort = '$httpsPortNum';
+    final platformName = switch (defaultTargetPlatform) {
+      TargetPlatform.android => 'android',
+      TargetPlatform.iOS => 'ios',
+      _ => 'mobile',
+    };
+    final deviceLabel = platformName == 'ios' ? 'iPhone / iPad' : 'Android';
+
+    // Ativa o pin SHA-256 temporariamente para testar a porta HTTPS.
+    PinnedTls.setActivePin(host: pc.ip, fingerprintSha256: fp);
+    final claimResp = await Dio(BaseOptions(
+      connectTimeout: const Duration(seconds: 3),
+      receiveTimeout: const Duration(seconds: 3),
+      headers: {'X-API-KEY': apiKey},
+    )).post('https://${pc.ip}:$httpsPort/api/pairing/claim', data: {
+      'name': deviceLabel,
+      'platform': platformName,
+    });
+
+    if (claimResp.data is! Map) {
+      PinnedTls.setActivePin();
+      return null;
+    }
+    final claimed = Map<String, dynamic>.from(claimResp.data as Map);
+    final claimedKey = (claimed['key'] as String? ?? '').trim();
+    final effectiveKey = claimedKey.isNotEmpty ? claimedKey : apiKey;
+
+    final upgraded = await PcStore.upsert(
+      ip: pc.ip,
+      port: pc.port,
+      apiKey: effectiveKey,
+      name: pc.name,
+      httpsPort: httpsPort,
+      certFingerprint: fp,
+    );
+
+    // Se ainda estamos conectados neste mesmo PC, troca client + SignalR para HTTPS na hora.
+    if (PcStore.currentId == upgraded.id) {
+      final client = Injector.get<DroidDeckClient>();
+      client.setBaseUrl(upgraded.baseUrl);
+      client.setApiKey(effectiveKey);
+      await Injector.get<SignalRService>().updateUrl(upgraded.baseUrl, apiKey: effectiveKey);
+    }
+    return upgraded;
+  } catch (_) {
+    // Porta 4788 fechada no firewall ou PC antigo: limpa pin e segue em HTTP normalmente.
+    PinnedTls.setActivePin();
+    return null;
   }
 }
 
