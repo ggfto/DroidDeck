@@ -27,6 +27,40 @@ namespace DroidDeck.Lib.Input
         public static void KeyUp(ushort vk) => SendKey(vk, up: true);
 
         /// <summary>
+        /// Digita texto arbitrario (incluindo acentos e simbolos) via SendInput Unicode, sem
+        /// sobrescrever a area de transferencia do usuario.
+        /// </summary>
+        public static void TypeText(string text, bool pressEnter = false)
+        {
+            if (string.IsNullOrEmpty(text) && !pressEnter) return;
+            if (!RuntimeInformation.IsOSPlatform(OSPlatform.Windows)) return;
+
+            var hwnd = GetForegroundWindow();
+            var hkl = GetKeyboardLayout(hwnd == IntPtr.Zero ? 0 : GetWindowThreadProcessId(hwnd, out _));
+            var normalized = (text ?? string.Empty).Replace("\r\n", "\n").Replace('\r', '\n');
+            var batch = new List<INPUT>(normalized.Length * 2 + 2);
+            foreach (var ch in normalized)
+            {
+                if (ch == '\n')
+                {
+                    batch.Add(Key(0x0D, hkl, up: false));
+                    batch.Add(Key(0x0D, hkl, up: true));
+                }
+                else
+                {
+                    batch.Add(Unicode(ch, up: false));
+                    batch.Add(Unicode(ch, up: true));
+                }
+            }
+            if (pressEnter)
+            {
+                batch.Add(Key(0x0D, hkl, up: false));
+                batch.Add(Key(0x0D, hkl, up: true));
+            }
+            if (batch.Count > 0) Dispatch(batch);
+        }
+
+        /// <summary>
         /// Nome de uma tecla so (UP, F5, SHIFT, {ENTER}, A, 0x41...) para virtual-key.
         /// Combinacoes (^C) nao: para isso ha o <see cref="KeySequence"/>.
         /// </summary>

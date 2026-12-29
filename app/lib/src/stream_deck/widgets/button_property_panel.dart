@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 
 import '../buttons/colors.dart';
 import '../icon_packs/icon_pack_picker.dart';
+import 'editor/automation_sections.dart';
 import 'editor/info_section.dart';
 import 'editor/look_pickers.dart';
 import 'editor/two_state_section.dart';
@@ -57,6 +58,8 @@ class ButtonPropertyPanelState extends State<ButtonPropertyPanel> {
   late TwoStateValue _twoState = TwoStateValue.of(widget.button);
   late int _columnSpan = widget.button.columnSpan;
   late int _rowSpan = widget.button.rowSpan;
+  late List<ButtonStep> _steps = List.of(widget.button.steps ?? const []);
+  late List<ButtonFeedback> _feedbacks = List.of(widget.button.feedbacks ?? const []);
 
   /// Ações que refletem um estado ligado/desligado (e portanto têm "cor de ativo").
   bool get _isStatefulAction => _catalog.find(_tap?.type)?.stateful ?? false;
@@ -124,6 +127,8 @@ class ButtonPropertyPanelState extends State<ButtonPropertyPanel> {
       activeIconBase64: _showsActive ? _twoState.activeIconBase64 : null,
       columnSpan: _columnSpan,
       rowSpan: _rowSpan,
+      steps: !_isDial && _steps.isNotEmpty ? List.of(_steps) : null,
+      feedbacks: !_isDial && _feedbacks.isNotEmpty ? List.of(_feedbacks) : null,
     );
   }
 
@@ -246,6 +251,18 @@ class ButtonPropertyPanelState extends State<ButtonPropertyPanel> {
                       actionPicker: (label, initial, onChanged) =>
                           _picker('active', label, initial, onChanged),
                       onChanged: (v) => setState(() => _twoState = v),
+                    ),
+                    const SizedBox(height: 12),
+                    StepsSection(
+                      steps: _steps,
+                      onChanged: (list) => setState(() => _steps = list),
+                      actionPicker: (slot, label, initial, cb) =>
+                          _picker(slot, label, initial, cb),
+                    ),
+                    const SizedBox(height: 12),
+                    FeedbacksSection(
+                      feedbacks: _feedbacks,
+                      onChanged: (list) => setState(() => _feedbacks = list),
                     ),
                     const SizedBox(height: 12),
                     InfoSection(

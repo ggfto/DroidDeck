@@ -329,6 +329,31 @@ const streamlabsSpec = AccountIntegrationSpec(
   ],
 );
 
+String? _slackSummary(Map<String, dynamic> s) {
+  final parts = <String>[];
+  if (s['statusText'] is String && (s['statusText'] as String).isNotEmpty) {
+    parts.add(s['statusText'] as String);
+  }
+  if (s['dnd'] == true) parts.add(tr('não perturbe'));
+  return parts.isEmpty ? null : parts.join(' · ');
+}
+
+const slackSpec = AccountIntegrationSpec(
+  name: 'slack',
+  title: 'Slack',
+  icon: Icons.chat_outlined,
+  stateEvent: 'ReceiveSlackState',
+  summary: _slackSummary,
+  fields: [
+    IntegrationField('token', 'User OAuth Token', hint: 'xoxp-…', secret: true),
+  ],
+  steps: [
+    'Acesse api.slack.com/apps, crie um app no seu workspace e abra OAuth & Permissions.',
+    'Em User Token Scopes, adicione users.profile:write, dnd:write e users:write, depois instale o app no workspace.',
+    'Copie o User OAuth Token (começa com xoxp-) e cole aqui.',
+  ],
+);
+
 /// Tela de configuração de uma integração com conta.
 class AccountIntegrationPage extends StatefulWidget {
   final AccountIntegrationSpec spec;

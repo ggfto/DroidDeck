@@ -20,19 +20,22 @@ namespace DroidDeck.Controllers
         private readonly ILogger<StreamDeckController> _logger;
         private readonly IHubContext<DeckHub> _hubContext;
         private readonly ButtonToggleService _toggles;
+        private readonly ButtonStepService _steps;
 
         public StreamDeckController(
             StreamDeckConfigService configService,
             ActionExecutorService executorService,
             ILogger<StreamDeckController> logger,
             IHubContext<DeckHub> hubContext,
-            ButtonToggleService toggles)
+            ButtonToggleService toggles,
+            ButtonStepService steps)
         {
             _configService = configService;
             _executorService = executorService;
             _logger = logger;
             _hubContext = hubContext;
             _toggles = toggles;
+            _steps = steps;
         }
 
         [HttpGet("profiles")]
@@ -93,9 +96,15 @@ namespace DroidDeck.Controllers
                 .Find(b => b.Id == request.ButtonId);
             if (button == null) return NotFound();
 
-            // Botao de dois estados: o toque alterna e escolhe a acao do estado.
+            // Botao multi-passo (Steps) ou dois estados (Toggle): o toque avanca/alterna e escolhe a acao.
             var tap = string.IsNullOrEmpty(request.Gesture) || request.Gesture.Equals("tap", System.StringComparison.OrdinalIgnoreCase);
-            var action = button.Toggle && tap ? _toggles.Press(button) : button.ActionFor(request.Gesture);
+            DeckAction? action;
+            if (tap && button.Steps != null && button.Steps.Count > 0)
+                action = _steps.Press(button);
+            else if (tap && button.Toggle)
+                action = _toggles.Press(button);
+            else
+                action = button.ActionFor(request.Gesture);
             if (action != null)
                 await _executorService.ExecuteActionAsync(action, button.Id);
             return Ok();

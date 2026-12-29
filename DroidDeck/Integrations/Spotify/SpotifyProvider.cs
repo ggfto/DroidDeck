@@ -54,9 +54,12 @@ namespace DroidDeck.Integrations
                     ("repeat", "Repetir (desligado → playlist → faixa)"),
                     ("volume", "Volume (+/-)"),
                     ("playlist", "Tocar uma playlist"),
+                    ("addToPlaylist", "Adicionar faixa atual à playlist"),
+                    ("removeFromPlaylist", "Remover faixa atual da playlist"),
+                    ("followArtist", "Seguir artista da faixa atual"),
                     ("nowPlaying", "Mostrar o que está tocando")),
                 ActionField.Number("step", "Passo do volume", 10, -100, 100, "%").When("operation", "volume"),
-                ActionField.Dynamic("uri", "Playlist", "/api/integrations/spotify/options/playlists", allowCustom: true).When("operation", "playlist"),
+                ActionField.Dynamic("uri", "Playlist", "/api/integrations/spotify/options/playlists", allowCustom: true).When("operation", "playlist", "addToPlaylist", "removeFromPlaylist"),
                 ActionField.Toggle("shuffleOn", "Começar no aleatório").When("operation", "playlist"),
             },
         };
@@ -97,10 +100,52 @@ namespace DroidDeck.Integrations
                         await _spotify.CallAsync(HttpMethod.Put, "/me/player/shuffle?state=true");
                     await _spotify.CallAsync(HttpMethod.Put, "/me/player/play", new { context_uri = uri });
                     break;
+                case "addtoplaylist":
+                case "removetoplaylist":
+                case "removefromplaylist":
+                    await ModifyPlaylistTrackAsync(ctx.Get("uri").Trim(), add: ctx.Operation("") == "addtoplaylist");
+                    return;
+                case "followartist":
+                    await FollowCurrentArtistAsync();
+                    return;
             }
             // Mostra o efeito sem esperar o proximo ciclo de 3 s.
             await Task.Delay(300);
             try { await _spotify.RefreshAsync(); } catch { }
+        }
+
+        private async Task ModifyPlaylistTrackAsync(string playlistUriOrId, bool add)
+        {
+            if (string.IsNullOrWhiteSpace(playlistUriOrId))
+                throw new LocalizedException("Escolha a playlist.");
+            try { await _spotify.RefreshAsync(); } catch { }
+            var trackUri = _spotify.Current?.TrackUri;
+            if (string.IsNullOrWhiteSpace(trackUri))
+                throw new LocalizedException("Nenhuma faixa tocando no Spotify agora.");
+
+            // Aceita "spotify:playlist:<id>" ou o ID direto.
+            var playlistId = playlistUriOrId.Contains(':')
+                ? playlistUriOrId.Split(':').Last()
+                : playlistUriOrId;
+            if (add)
+            {
+                await _spotify.CallAsync(HttpMethod.Post, $"/playlists/{Uri.EscapeDataString(playlistId)}/tracks",
+                    new { uris = new[] { trackUri } });
+            }
+            else
+            {
+                await _spotify.CallAsync(HttpMethod.Delete, $"/playlists/{Uri.EscapeDataString(playlistId)}/tracks",
+                    new { tracks = new[] { new { uri = trackUri } } });
+            }
+        }
+
+        private async Task FollowCurrentArtistAsync()
+        {
+            try { await _spotify.RefreshAsync(); } catch { }
+            var artistId = _spotify.Current?.ArtistId;
+            if (string.IsNullOrWhiteSpace(artistId))
+                throw new LocalizedException("Nenhum artista tocando no Spotify agora.");
+            await _spotify.CallAsync(HttpMethod.Put, $"/me/following?type=artist&ids={Uri.EscapeDataString(artistId)}");
         }
 
         /// <summary>

@@ -36,6 +36,8 @@ const Map<String, ButtonRenderer> _renderers = {
   'radiodj': RadioDjButtonRenderer(),
   'meeting': MeetingButtonRenderer(),
   'streamlabs': StreamlabsButtonRenderer(),
+  'slack': SlackButtonRenderer(),
+  'variable': VariableButtonRenderer(),
 };
 
 ButtonRenderer rendererFor(String? type) =>

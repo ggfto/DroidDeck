@@ -36,6 +36,7 @@ class IntegrationsPage extends StatelessWidget {
         'radiodj' => const AccountIntegrationPage(spec: radioDjSpec),
         'teams' => const AccountIntegrationPage(spec: teamsSpec),
         'streamlabs' => const AccountIntegrationPage(spec: streamlabsSpec),
+        'slack' => const AccountIntegrationPage(spec: slackSpec),
         'tally' => const TallyPage(),
         _ => null,
       };
@@ -60,6 +61,7 @@ class IntegrationsPage extends StatelessWidget {
     ('radiodj', Icons.radio, 'RadioDJ', 'Player, AutoDJ, entrada ao vivo e carts'),
     ('teams', Icons.groups_outlined, 'Microsoft Teams', 'Mudo, câmera, mão levantada e sair com estado ao vivo'),
     ('streamlabs', Icons.videocam_outlined, 'Streamlabs Desktop', 'Cenas, gravação, transmissão, replay e fontes'),
+    ('slack', Icons.chat_outlined, 'Slack', 'Status personalizado, Não perturbe e presença em um toque'),
   ];
 
   @override

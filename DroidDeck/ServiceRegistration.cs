@@ -31,6 +31,9 @@ namespace DroidDeck
             services.AddSingleton<IconPackService>();
             services.AddSingleton<BackupService>();
             services.AddSingleton<ButtonToggleService>();
+            services.AddSingleton<ButtonStepService>();
+            services.AddSingleton<VariableService>();
+            services.AddHostedService<OscReceiverService>();
             services.AddSingleton<Conditions>();
             services.AddSingleton<Lib.Input.MacroRecorder>();
             services.AddHostedSingleton<TimerService>();
@@ -58,6 +61,7 @@ namespace DroidDeck
         {
             services.AddSingleton<IActionProvider, KeyProvider>();
             services.AddSingleton<IActionProvider, HotkeyProvider>();
+            services.AddSingleton<IActionProvider, TextProvider>();
             services.AddSingleton<IActionProvider, LaunchAppProvider>();
             services.AddSingleton<IActionProvider, ActivateWindowProvider>();
             services.AddSingleton<IActionProvider, MediaProvider>();
@@ -77,6 +81,7 @@ namespace DroidDeck
             services.AddSingleton<IActionProvider, NetworkProvider>();
             services.AddSingleton<IActionProvider, ScriptProvider>();
             services.AddSingleton<IActionProvider, TimerProvider>();
+            services.AddSingleton<IActionProvider, VariableProvider>();
             services.AddSingleton<IActionProvider, SteamProvider>();
             services.AddSingleton<IActionProvider, HomeAssistantProvider>();
             services.AddSingleton<IActionProvider, SpotifyProvider>();
@@ -96,6 +101,7 @@ namespace DroidDeck
             services.AddSingleton<IActionProvider, MairlistProvider>();
             services.AddSingleton<IActionProvider, RadioDjProvider>();
             services.AddSingleton<IActionProvider, MeetingProvider>();
+            services.AddSingleton<IActionProvider, SlackProvider>();
             services.AddSingleton<IActionProvider, StreamlabsProvider>();
             services.AddSingleton<IActionProvider, PluginActionProvider>();
             services.AddSingleton<PluginHoldService>();
@@ -132,6 +138,7 @@ namespace DroidDeck
             services.AddAccountIntegration<MairlistIntegration>();
             services.AddAccountIntegration<RadioDjIntegration>();
             services.AddAccountIntegration<TeamsIntegration>();
+            services.AddAccountIntegration<SlackIntegration>();
             services.AddAccountIntegration<StreamlabsIntegration>();
             // ...e sem tela nenhuma (o IP vai em cada botao). O Voicemeeter é
             // um app só do Windows (DLL própria), então o registro é dele também.

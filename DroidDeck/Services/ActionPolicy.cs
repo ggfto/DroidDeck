@@ -27,7 +27,7 @@ namespace DroidDeck.Services
     public static class ActionPolicy
     {
         private static readonly HashSet<string> PrivilegedTypes =
-            new(StringComparer.OrdinalIgnoreCase) { "launchapp", "launch_app", "activatewindow", "hotkey", "key", "keyboard_key", "send_key", "http", "script", "network", "plugin", "process" };
+            new(StringComparer.OrdinalIgnoreCase) { "launchapp", "launch_app", "activatewindow", "hotkey", "key", "keyboard_key", "send_key", "text", "http", "script", "network", "plugin", "process" };
 
         private static readonly JsonSerializerOptions JsonOpts = new() { PropertyNameCaseInsensitive = true };
 
@@ -148,6 +148,15 @@ namespace DroidDeck.Services
                     }
                 }
                 if (IsPrivilegedInfo(b)) Add("info", b.DynamicType, b.DynamicParameters);
+                if (b.Steps != null)
+                {
+                    for (var i = 0; i < b.Steps.Count; i++)
+                    {
+                        var stepAction = b.Steps[i]?.Action;
+                        if (IsPrivileged(stepAction))
+                            Add($"step:{i}", stepAction!.Type, stepAction.Parameters);
+                    }
+                }
             }
             return items;
         }
@@ -185,6 +194,17 @@ namespace DroidDeck.Services
                     b.DynamicParameters = null;
                     stripped++;
                 }
+                if (b.Steps != null)
+                {
+                    foreach (var step in b.Steps)
+                    {
+                        if (step != null && IsPrivileged(step.Action))
+                        {
+                            step.Action = null;
+                            stripped++;
+                        }
+                    }
+                }
             }
             return stripped;
         }
@@ -212,6 +232,18 @@ namespace DroidDeck.Services
                 if (IsPrivilegedInfo(button) &&
                     (before == null || !SameInfo(before, button)))
                     return button;
+                // Passos de botao multi-passo (Steps): qualquer passo privilegiado novo ou alterado.
+                if (button.Steps != null)
+                {
+                    for (var i = 0; i < button.Steps.Count; i++)
+                    {
+                        var stepAction = button.Steps[i]?.Action;
+                        if (!IsPrivileged(stepAction)) continue;
+                        var prevStep = (before?.Steps != null && i < before.Steps.Count) ? before.Steps[i]?.Action : null;
+                        if (!SameAction(prevStep, stepAction))
+                            return button;
+                    }
+                }
             }
             return null;
         }

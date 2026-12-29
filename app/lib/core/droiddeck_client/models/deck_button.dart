@@ -75,6 +75,14 @@ class DeckButton {
   @JsonKey(name: 'rowSpan', defaultValue: 1)
   final int rowSpan;
 
+  /// Passos em ciclo (1 → 2 → 3 → 1). Cada toque executa o passo atual e avança.
+  @JsonKey(name: 'steps')
+  final List<ButtonStep>? steps;
+
+  /// Regras visuais independentes da ação (pintam cor/rótulo/ícone a partir de qualquer estado).
+  @JsonKey(name: 'feedbacks')
+  final List<ButtonFeedback>? feedbacks;
+
   DeckButton({
     required this.id,
     required this.row,
@@ -96,6 +104,8 @@ class DeckButton {
     this.dynamicParameters,
     this.columnSpan = 1,
     this.rowSpan = 1,
+    this.steps,
+    this.feedbacks,
   });
 
   bool get hasActiveLook =>
@@ -135,6 +145,8 @@ class DeckButton {
         dynamicParameters: dynamicParameters,
         columnSpan: columnSpan ?? this.columnSpan,
         rowSpan: rowSpan ?? this.rowSpan,
+        steps: steps,
+        feedbacks: feedbacks,
       );
 
   /// Ação de um gesto: 'tap', 'longPress' ou 'doubleTap'.
@@ -148,4 +160,108 @@ class DeckButton {
       _$DeckButtonFromJson(json);
 
   Map<String, dynamic> toJson() => _$DeckButtonToJson(this);
+}
+
+/// Um passo de botão multi-passo (Steps: 1 → 2 → 3 → 1).
+class ButtonStep {
+  final String? label;
+  final String? iconName;
+  final String? iconBase64;
+  final String? backgroundColor;
+  final DeckAction? action;
+
+  const ButtonStep({
+    this.label,
+    this.iconName,
+    this.iconBase64,
+    this.backgroundColor,
+    this.action,
+  });
+
+  ButtonStep copyWith({
+    String? label,
+    String? iconName,
+    String? iconBase64,
+    String? backgroundColor,
+    DeckAction? Function()? action,
+  }) =>
+      ButtonStep(
+        label: label ?? this.label,
+        iconName: iconName ?? this.iconName,
+        iconBase64: iconBase64 ?? this.iconBase64,
+        backgroundColor: backgroundColor ?? this.backgroundColor,
+        action: action != null ? action() : this.action,
+      );
+
+  factory ButtonStep.fromJson(Map<String, dynamic> json) => ButtonStep(
+        label: json['label'] as String?,
+        iconName: json['iconName'] as String?,
+        iconBase64: json['iconBase64'] as String?,
+        backgroundColor: json['backgroundColor'] as String?,
+        action: json['action'] == null
+            ? null
+            : DeckAction.fromJson(Map<String, dynamic>.from(json['action'] as Map)),
+      );
+
+  Map<String, dynamic> toJson() => {
+        if (label != null) 'label': label,
+        if (iconName != null) 'iconName': iconName,
+        if (iconBase64 != null) 'iconBase64': iconBase64,
+        if (backgroundColor != null) 'backgroundColor': backgroundColor,
+        if (action != null) 'action': action!.toJson(),
+      };
+}
+
+/// Regra visual independente da ação (ex.: pintar o botão quando OBS está gravando).
+class ButtonFeedback {
+  final String source;
+  final String condition;
+  final String? value;
+  final String? activeColor;
+  final String? activeLabel;
+  final String? activeIconName;
+
+  const ButtonFeedback({
+    required this.source,
+    this.condition = 'true',
+    this.value,
+    this.activeColor,
+    this.activeLabel,
+    this.activeIconName,
+  });
+
+  ButtonFeedback copyWith({
+    String? source,
+    String? condition,
+    String? value,
+    String? activeColor,
+    String? activeLabel,
+    String? activeIconName,
+  }) =>
+      ButtonFeedback(
+        source: source ?? this.source,
+        condition: condition ?? this.condition,
+        value: value ?? this.value,
+        activeColor: activeColor ?? this.activeColor,
+        activeLabel: activeLabel ?? this.activeLabel,
+        activeIconName: activeIconName ?? this.activeIconName,
+      );
+
+  factory ButtonFeedback.fromJson(Map<String, dynamic> json) => ButtonFeedback(
+        source: json['source'] as String? ?? '',
+        condition: json['condition'] as String? ?? 'true',
+        value: json['value'] as String?,
+        activeColor: json['activeColor'] as String?,
+        activeLabel: json['activeLabel'] as String?,
+        activeIconName: json['activeIconName'] as String?,
+      );
+
+  Map<String, dynamic> toJson() => {
+        'source': source,
+        'condition': condition,
+        if (value != null && value!.isNotEmpty) 'value': value,
+        if (activeColor != null && activeColor!.isNotEmpty) 'activeColor': activeColor,
+        if (activeLabel != null && activeLabel!.isNotEmpty) 'activeLabel': activeLabel,
+        if (activeIconName != null && activeIconName!.isNotEmpty) 'activeIconName': activeIconName,
+      };
 }

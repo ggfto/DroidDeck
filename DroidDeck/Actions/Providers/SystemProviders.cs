@@ -218,6 +218,35 @@ namespace DroidDeck.Actions.Providers
         }
     }
 
+    /// <summary>Digita um texto pronto na janela em foco (opcionalmente apertando Enter). Privilegiada.</summary>
+    public class TextProvider : IActionProvider
+    {
+        public string Type => "text";
+
+        public ActionSchema Describe() => new()
+        {
+            Type = Type,
+            Title = "Digitar texto",
+            Icon = "notes",
+            Category = "Sistema",
+            Description = "Digita um texto pronto na janela em foco (aceita variáveis $(nome)).",
+            Fields =
+            {
+                ActionField.Text("text", "Texto", "Olá!", "Texto que será digitado ao tocar no botão.", required: true),
+                ActionField.Toggle("pressEnter", "Pressionar Enter no final"),
+            },
+        };
+
+        public Task ExecuteAsync(ActionContext c)
+        {
+            var text = c.Get("text");
+            var pressEnter = string.Equals(c.Get("pressEnter"), "true", StringComparison.OrdinalIgnoreCase);
+            if (text.Length > 0 || pressEnter)
+                KeyboardInput.TypeText(text, pressEnter);
+            return Task.CompletedTask;
+        }
+    }
+
     /// <summary>
     /// Acoes que so o app executa (navegar entre perfis). Ficam no schema para aparecerem no
     /// seletor de tipo; se chegarem ao servidor, nao ha o que fazer.

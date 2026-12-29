@@ -202,6 +202,8 @@ class SignalRService {
   final Set<String> _stateEvents = {
     // Botões de dois estados ligados e botões de informação (não vêm do schema).
     'ReceiveButtonToggles',
+    'ReceiveButtonSteps',
+    'ReceiveVariablesState',
     'ReceiveInfoState',
     'ReceiveNowPlaying',
   };

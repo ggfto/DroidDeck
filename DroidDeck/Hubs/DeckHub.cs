@@ -78,10 +78,20 @@ namespace DroidDeck.Hubs
                     catch { }
                 }
             }
-            // Botoes de dois estados ligados e valores dos botoes de informacao.
+            // Botoes de dois estados ligados, indices de multi-passo e valores dos botoes de informacao.
             if (_services.GetService(typeof(Services.ButtonToggleService)) is Services.ButtonToggleService toggles)
             {
                 try { await Clients.Caller.SendAsync(Services.ButtonToggleService.Event, toggles.GetState()); }
+                catch { }
+            }
+            if (_services.GetService(typeof(Services.ButtonStepService)) is Services.ButtonStepService steps)
+            {
+                try { await Clients.Caller.SendAsync(Services.ButtonStepService.Event, steps.GetState()); }
+                catch { }
+            }
+            if (_services.GetService(typeof(Services.VariableService)) is Services.VariableService vars)
+            {
+                try { await Clients.Caller.SendAsync(Services.VariableService.Event, vars.GetState()); }
                 catch { }
             }
             if (_services.GetService(typeof(Services.InfoService)) is Services.InfoService info)

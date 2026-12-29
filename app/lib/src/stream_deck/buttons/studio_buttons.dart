@@ -288,3 +288,85 @@ class StreamlabsButtonRenderer extends ButtonRenderer {
     );
   }
 }
+
+/// Slack: acende quando Não perturbe está ativo, status configurado está em uso ou presença bate.
+class SlackButtonRenderer extends ButtonRenderer {
+  const SlackButtonRenderer();
+
+  @override
+  Widget build(ButtonLook look) {
+    final st = _stateOf('ReceiveSlackState');
+    final curStatus = st['statusText'] as String? ?? '';
+    final targetStatus = look.params['statusText'] ?? '';
+    final dnd = st['dnd'] == true;
+    final presence = (st['presence'] as String? ?? 'auto').toLowerCase();
+
+    final (IconData icon, bool active, Color? color, String label) = switch (look.op('setstatus')) {
+      'setstatus' => (
+          Icons.chat_bubble_outline,
+          curStatus.isNotEmpty && (targetStatus.isEmpty || curStatus == targetStatus),
+          Colors.deepPurple.shade600,
+          targetStatus.isNotEmpty ? targetStatus : tr('Status'),
+        ),
+      'clearstatus' => (Icons.speaker_notes_off_outlined, false, null, tr('Limpar status')),
+      'snooze' => (
+          dnd ? Icons.notifications_off : Icons.notifications_paused,
+          dnd,
+          Colors.amber.shade700,
+          tr('Não perturbe'),
+        ),
+      'endsnooze' => (Icons.notifications_active, false, null, tr('Reativar avisos')),
+      'setpresence' => (
+          (look.params['presence'] ?? 'auto') == 'away' ? Icons.bedtime_outlined : Icons.circle,
+          presence == (look.params['presence'] ?? 'auto').toLowerCase(),
+          (look.params['presence'] ?? 'auto') == 'away' ? Colors.blueGrey.shade600 : Colors.green.shade600,
+          (look.params['presence'] ?? 'auto') == 'away' ? tr('Ausente') : tr('Ativo'),
+        ),
+      _ => (Icons.chat, false, null, 'Slack'),
+    };
+
+    return look.tile(
+      active: active,
+      activeColor: color,
+      icon: look.hasOwnIcon ? look.icon() : Icon(icon, size: 30),
+      label: look.ownLabel ?? label,
+    );
+  }
+}
+
+/// Variável customizada: mostra o valor ao vivo e acende quando alternada para verdadeiro.
+class VariableButtonRenderer extends ButtonRenderer {
+  const VariableButtonRenderer();
+
+  @override
+  Widget build(ButtonLook look) {
+    final name = (look.params['name'] ?? '').trim();
+    final rawValues = _stateOf('ReceiveVariablesState')['values'];
+    String? current;
+    if (rawValues is Map && name.isNotEmpty) {
+      for (final e in rawValues.entries) {
+        if ('${e.key}'.toLowerCase() == name.toLowerCase()) {
+          current = e.value?.toString();
+          break;
+        }
+      }
+    }
+    final isTrue = current != null && (current.toLowerCase() == 'true' || current == '1');
+    final op = look.op('set');
+    final icon = switch (op) {
+      'increment' => Icons.add_circle_outline,
+      'decrement' => Icons.remove_circle_outline,
+      'toggle' => isTrue ? Icons.toggle_on : Icons.toggle_off_outlined,
+      'delete' => Icons.delete_outline,
+      _ => Icons.tune,
+    };
+    final fallbackLabel = name.isEmpty
+        ? tr('Variável')
+        : (current != null && current.isNotEmpty ? '$name: $current' : name);
+    return look.tile(
+      active: op == 'toggle' && isTrue,
+      icon: look.hasOwnIcon ? look.icon() : Icon(icon, size: 30),
+      label: look.ownLabel ?? fallbackLabel,
+    );
+  }
+}

@@ -5,6 +5,7 @@ import 'package:droiddeck/src/services/signalr_service.dart';
 import 'package:flutter/material.dart';
 
 import '../actions/action_catalog.dart';
+import 'button_expressions.dart';
 import 'button_icons.dart';
 import 'colors.dart';
 
@@ -91,31 +92,98 @@ class ButtonLook {
     );
   }
 
-  /// Monta o botão no estado certo: ativo pelo estado da ação ou pelo liga/desliga do
-  /// botão. Ativo, o rótulo e o ícone do estado ativo (se definidos) substituem os normais.
+  /// Índice atual do passo em ciclo (botões com [button.steps]).
+  int get currentStepIndex {
+    final steps = button.steps;
+    if (steps == null || steps.isEmpty) return 0;
+    try {
+      final raw = Injector.get<SignalRService>().stateOf('ReceiveButtonSteps')[button.id];
+      final idx = raw is num ? raw.toInt() : 0;
+      return idx >= 0 && idx < steps.length ? idx : 0;
+    } catch (_) {
+      return 0;
+    }
+  }
+
+  /// Monta o botão no estado certo: ativo pelo estado da ação, pelo liga/desliga do
+  /// botão ou por feedbacks visuais. Botões com [button.steps] refletem o passo atual,
+  /// e qualquer `$(variavel)` no rótulo é resolvida ao vivo.
   Widget tile({
     required bool active,
     required Widget icon,
     String? label,
     Color? activeColor,
   }) {
-    final on = active || toggledOn;
-    if (on && (button.activeIconBase64?.isNotEmpty ?? false)) {
-      icon = base64Icon(button.activeIconBase64!);
-    } else if (on && (button.activeIconName?.isNotEmpty ?? false)) {
-      icon = Icon(buttonIconData(button.activeIconName!));
+    SignalRService? signalR;
+    try {
+      signalR = Injector.get<SignalRService>();
+    } catch (_) {}
+
+    var effectiveColor = color;
+    var effectiveIcon = icon;
+    var effectiveLabel = label;
+
+    // Passos em ciclo (Steps): sobrepõe visual com o passo atual, se configurado.
+    final steps = button.steps;
+    ButtonStep? activeStep;
+    if (steps != null && steps.isNotEmpty) {
+      activeStep = steps[currentStepIndex];
+      if (activeStep.backgroundColor?.isNotEmpty ?? false) {
+        effectiveColor = parseHexColor(activeStep.backgroundColor) ?? effectiveColor;
+      }
+      if (activeStep.iconBase64?.isNotEmpty ?? false) {
+        effectiveIcon = base64Icon(activeStep.iconBase64!);
+      } else if (activeStep.iconName?.isNotEmpty ?? false) {
+        effectiveIcon = Icon(buttonIconData(activeStep.iconName!));
+      }
+      if (activeStep.label?.isNotEmpty ?? false) {
+        effectiveLabel = activeStep.label;
+      }
     }
-    final text = on && (button.activeLabel?.isNotEmpty ?? false)
+
+    var on = active || toggledOn;
+    var effectiveActiveColor = activeColor ?? this.activeColor;
+
+    if (on && (button.activeIconBase64?.isNotEmpty ?? false)) {
+      effectiveIcon = base64Icon(button.activeIconBase64!);
+    } else if (on && (button.activeIconName?.isNotEmpty ?? false)) {
+      effectiveIcon = Icon(buttonIconData(button.activeIconName!));
+    }
+    var text = on && (button.activeLabel?.isNotEmpty ?? false)
         ? button.activeLabel
-        : label;
+        : effectiveLabel;
+
+    // Feedbacks visuais desacoplados: primeira regra satisfeita sobrepõe cor/rótulo/ícone.
+    final feedbacks = button.feedbacks;
+    if (feedbacks != null && feedbacks.isNotEmpty && signalR != null) {
+      final matched = evaluateButtonFeedbacks(feedbacks, signalR);
+      if (matched != null) {
+        on = true;
+        if (matched.activeColor?.isNotEmpty ?? false) {
+          effectiveActiveColor = parseHexColor(matched.activeColor) ?? effectiveActiveColor;
+        }
+        if (matched.activeLabel?.isNotEmpty ?? false) {
+          text = matched.activeLabel;
+        }
+        if (matched.activeIconName?.isNotEmpty ?? false) {
+          effectiveIcon = Icon(buttonIconData(matched.activeIconName!));
+        }
+      }
+    }
+
+    // Interpolação de variáveis $(...) no rótulo final.
+    if (text != null && text.contains(r'$(') && signalR != null) {
+      text = resolveButtonVariables(text, signalR);
+    }
+
     // Leitor de tela: botão de dois estados diz "ligado/desligado"; os outros dizem
     // só quando o estado está ativo (ex.: microfone mudo), sem inventar um "desligado".
     return Semantics(
       toggled: button.toggle ? on : (on ? true : null),
       child: DeckTile(
-        color: color,
+        color: effectiveColor,
         active: on,
-        activeColor: activeColor ?? this.activeColor,
+        activeColor: effectiveActiveColor,
         onTap: onTap,
         onLongPress: onLongPress,
         // Rótulo e ícone crescem com o botão: num tablet ou no configurador o texto não
@@ -141,7 +209,7 @@ class ButtonLook {
               children: [
                 IconTheme.merge(
                   data: IconThemeData(size: iconSize),
-                  child: icon,
+                  child: effectiveIcon,
                 ),
                 if (text != null && text.isNotEmpty) ...[
                   SizedBox(height: side * 0.04),
@@ -155,6 +223,17 @@ class ButtonLook {
                       overflow: TextOverflow.ellipsis,
                     ),
                     maxLines: 2,
+                  ),
+                ],
+                if (steps != null && steps.length > 1) ...[
+                  SizedBox(height: side * 0.02),
+                  Text(
+                    '${currentStepIndex + 1}/${steps.length}',
+                    style: TextStyle(
+                      fontSize: (side * 0.1).clamp(8.0, 11.0),
+                      color: DeckTile.foregroundOf(context).withValues(alpha: 0.7),
+                      fontWeight: FontWeight.w500,
+                    ),
                   ),
                 ],
               ],

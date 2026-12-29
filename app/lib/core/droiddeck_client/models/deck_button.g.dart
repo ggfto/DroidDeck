@@ -37,6 +37,12 @@ DeckButton _$DeckButtonFromJson(Map<String, dynamic> json) => DeckButton(
   ),
   columnSpan: (json['columnSpan'] as num?)?.toInt() ?? 1,
   rowSpan: (json['rowSpan'] as num?)?.toInt() ?? 1,
+  steps: (json['steps'] as List<dynamic>?)
+      ?.map((e) => ButtonStep.fromJson(Map<String, dynamic>.from(e as Map)))
+      .toList(),
+  feedbacks: (json['feedbacks'] as List<dynamic>?)
+      ?.map((e) => ButtonFeedback.fromJson(Map<String, dynamic>.from(e as Map)))
+      .toList(),
 );
 
 Map<String, dynamic> _$DeckButtonToJson(DeckButton instance) =>
@@ -61,4 +67,6 @@ Map<String, dynamic> _$DeckButtonToJson(DeckButton instance) =>
       'dynamicParameters': instance.dynamicParameters,
       'columnSpan': instance.columnSpan,
       'rowSpan': instance.rowSpan,
+      'steps': instance.steps?.map((e) => e.toJson()).toList(),
+      'feedbacks': instance.feedbacks?.map((e) => e.toJson()).toList(),
     };

@@ -18,14 +18,18 @@ namespace DroidDeck.Services
     {
         private readonly ILogger<ActionExecutorService> _logger;
         private readonly IHubContext<DeckHub>? _hub;
+        private readonly VariableService? _variables;
+        private readonly IServiceProvider? _services;
         private readonly IReadOnlyList<IActionProvider> _providers;
         private readonly Dictionary<string, IActionProvider> _byType = new(StringComparer.OrdinalIgnoreCase);
 
         public ActionExecutorService(ILogger<ActionExecutorService> logger, IEnumerable<IActionProvider> providers,
-            IHubContext<DeckHub>? hub = null)
+            IHubContext<DeckHub>? hub = null, VariableService? variables = null, IServiceProvider? services = null)
         {
             _logger = logger;
             _hub = hub;
+            _variables = variables;
+            _services = services;
             _providers = providers.ToList();
             foreach (var p in _providers)
             {
@@ -66,8 +70,9 @@ namespace DroidDeck.Services
 
             try
             {
-                _logger.LogInformation("Executing action type: {Type}", action.Type);
-                await provider.ExecuteAsync(new ActionContext(action, buttonId, ExecuteActionAsync, step, ExecuteAsync));
+                var resolved = InterpolateVariables(action);
+                _logger.LogInformation("Executing action type: {Type}", resolved.Type);
+                await provider.ExecuteAsync(new ActionContext(resolved, buttonId, ExecuteActionAsync, step, ExecuteAsync));
             }
             catch (Exception ex)
             {
@@ -82,6 +87,29 @@ namespace DroidDeck.Services
                     catch { }
                 }
             }
+        }
+
+        private DeckAction InterpolateVariables(DeckAction action)
+        {
+            if (_variables == null || action.Parameters == null || action.Parameters.Count == 0)
+                return action;
+            // Nao substitui "steps" de multi-acao (cada passo sera interpolado quando rodar).
+            var hasVar = false;
+            foreach (var kv in action.Parameters)
+            {
+                if (string.Equals(kv.Key, "steps", StringComparison.OrdinalIgnoreCase)) continue;
+                if (kv.Value != null && kv.Value.Contains("$(", StringComparison.Ordinal)) { hasVar = true; break; }
+            }
+            if (!hasVar) return action;
+
+            var copy = new Dictionary<string, string>(action.Parameters.Count, StringComparer.OrdinalIgnoreCase);
+            foreach (var kv in action.Parameters)
+            {
+                copy[kv.Key] = string.Equals(kv.Key, "steps", StringComparison.OrdinalIgnoreCase)
+                    ? kv.Value
+                    : _variables.Resolve(kv.Value, _services);
+            }
+            return new DeckAction { Type = action.Type, Parameters = copy };
         }
     }
 }

@@ -60,6 +60,18 @@ namespace DroidDeck.Models
         public int ColumnSpan { get; set; } = 1;
         public int RowSpan { get; set; } = 1;
 
+        /// <summary>
+        /// Passos em ciclo (estilo Companion: 1 -> 2 -> 3 -> 1). Quando preenchido, cada toque
+        /// executa a acao do passo atual e avanca para o proximo.
+        /// </summary>
+        public List<ButtonStep>? Steps { get; set; }
+
+        /// <summary>
+        /// Regras visuais desacopladas da acao: pintam cor/rotulo/icone do botao a partir de
+        /// qualquer estado ao vivo (OBS gravando, Teams mudo, variavel $(x)...), mesmo em multi-acoes.
+        /// </summary>
+        public List<ButtonFeedback>? Feedbacks { get; set; }
+
         /// <summary>Acao de um gesto: "tap" (padrao), "longPress", "doubleTap" ou "active" (Toggle ligado).</summary>
         public DeckAction? ActionFor(string? gesture) => (gesture ?? "").ToLowerInvariant() switch
         {
@@ -79,6 +91,30 @@ namespace DroidDeck.Models
     {
         public string Type { get; set; } = "none"; // launchApp, media, mixer, hotkey, etc
         public Dictionary<string, string> Parameters { get; set; } = new Dictionary<string, string>();
+    }
+
+    /// <summary>Um passo de botao multi-passo (Steps: 1 -> 2 -> 3 -> 1).</summary>
+    public class ButtonStep
+    {
+        public string? Label { get; set; }
+        public string? IconName { get; set; }
+        public string? IconBase64 { get; set; }
+        public string? BackgroundColor { get; set; }
+        public DeckAction? Action { get; set; }
+    }
+
+    /// <summary>
+    /// Regra visual independente da acao: avalia Source (ex.: "obs.recording", "teams.muted",
+    /// "var.placar") contra Condition ("eq"|"neq"|"true"|"false"|"contains") e Value.
+    /// </summary>
+    public class ButtonFeedback
+    {
+        public string Source { get; set; } = "";
+        public string Condition { get; set; } = "true";
+        public string? Value { get; set; }
+        public string? ActiveColor { get; set; }
+        public string? ActiveLabel { get; set; }
+        public string? ActiveIconName { get; set; }
     }
 
     /// <summary>Um passo de multi-ação: parameters["steps"] guarda uma lista destes em JSON.</summary>

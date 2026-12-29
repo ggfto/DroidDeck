@@ -25,7 +25,8 @@ namespace DroidDeck.Integrations
         public const string Event = "ReceiveSpotifyState";
         private const string Api = "https://api.spotify.com/v1";
         private const string Scopes = "user-read-playback-state user-modify-playback-state user-read-currently-playing " +
-                                      "user-library-read user-library-modify playlist-read-private playlist-read-collaborative";
+                                      "user-library-read user-library-modify playlist-read-private playlist-read-collaborative " +
+                                      "playlist-modify-public playlist-modify-private user-follow-modify";
 
         private readonly IHttpClientFactory _http;
         private readonly OAuthTokens _tokens;
@@ -56,7 +57,9 @@ namespace DroidDeck.Integrations
         {
             public bool Playing { get; set; }
             public string? TrackId { get; set; }
+            public string? TrackUri { get; set; }
             public string? Track { get; set; }
+            public string? ArtistId { get; set; }
             public string? Artist { get; set; }
             public bool Liked { get; set; }
             public bool Shuffle { get; set; }
@@ -209,9 +212,15 @@ namespace DroidDeck.Integrations
                 if (root.TryGetProperty("item", out var item) && item.ValueKind == JsonValueKind.Object)
                 {
                     p.TrackId = item.TryGetProperty("id", out var id) ? id.GetString() : null;
+                    p.TrackUri = item.TryGetProperty("uri", out var u) ? u.GetString() : (p.TrackId != null ? "spotify:track:" + p.TrackId : null);
                     p.Track = item.TryGetProperty("name", out var nm) ? nm.GetString() : null;
                     if (item.TryGetProperty("artists", out var ar) && ar.ValueKind == JsonValueKind.Array)
-                        p.Artist = string.Join(", ", ar.EnumerateArray().Select(a => a.GetProperty("name").GetString()));
+                    {
+                        var artists = ar.EnumerateArray().ToList();
+                        p.Artist = string.Join(", ", artists.Select(a => a.GetProperty("name").GetString()));
+                        if (artists.Count > 0 && artists[0].TryGetProperty("id", out var aid))
+                            p.ArtistId = aid.GetString();
+                    }
                     else if (item.TryGetProperty("show", out var show)) p.Artist = show.GetProperty("name").GetString();
                     var album = item.TryGetProperty("album", out var al) ? al : default;
                     if (album.ValueKind == JsonValueKind.Object && album.TryGetProperty("images", out var imgs) && imgs.GetArrayLength() > 0)
