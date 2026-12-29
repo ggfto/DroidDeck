@@ -13,10 +13,12 @@
 [![Downloads do APK](https://img.shields.io/github/downloads/ggfto/DroidDeck/DroidDeck.apk?style=for-the-badge&label=Downloads%20do%20APK&displayAssetName=false)](https://github.com/ggfto/DroidDeck/releases)
 [![CI](https://img.shields.io/github/actions/workflow/status/ggfto/DroidDeck/ci.yml?branch=main&style=for-the-badge&label=CI)](https://github.com/ggfto/DroidDeck/actions/workflows/ci.yml)
 [![Licença](https://img.shields.io/github/license/ggfto/DroidDeck?style=for-the-badge&label=Licen%C3%A7a)](LICENSE)
+[![Ko-fi](https://img.shields.io/badge/Ko--fi-Apoie%20no%20Ko--fi-FF5E5B?style=for-the-badge&logo=ko-fi&logoColor=white)](https://ko-fi.com/gfive91)
 
 [**Baixar**](https://github.com/ggfto/DroidDeck/releases/latest) ·
 [**Site**](https://me.gf2.in/DroidDeck/) ·
-[**Documentação**](https://me.gf2.in/DroidDeck/docs/pt/)
+[**Documentação**](https://me.gf2.in/DroidDeck/docs/pt/) ·
+[**Apoie no Ko-fi**](https://ko-fi.com/gfive91)
 
 </div>
 
@@ -49,8 +51,8 @@ app na bandeja do sistema; o celular conversa com ele pela rede local.
 
 | | |
 |---|---|
-| ⌨️ **Atalhos e apps** | Envie combinações de teclas, abra programas, arquivos e URLs, rode scripts do PowerShell/Python/`.bat`, encadeie passos em uma multiação (com condições), chame webhooks e APIs. |
-| 🪟 **Windows** | Troque o dispositivo de áudio padrão (fone ↔ caixa de som), trave, suspenda ou desligue a tela. |
+| ⌨️ **Atalhos, texto e apps** | Envie combinações de teclas (com gravador de atalho no editor), digite textos Unicode com variáveis `$(...)`, abra programas/arquivos/URLs, rode scripts PowerShell/Python/`.bat`, encadeie multiações (com condições), chame webhooks e APIs. |
+| 🪟 **Windows e monitores DDC/CI** | Troque o áudio padrão (fone ↔ caixa de som), **conta-gotas** sob o cursor (HEX/RGB/HSL), controle de janelas (encaixar, maximizar, outro monitor, Super Alt+F4), reiniciar Explorer, limpar área de transferência, energia, além de **brilho e entrada de vídeo por monitor via DDC/CI** (HDMI/DP/USB-C). |
 | ⏱️ **Timers** | Timer, cronômetro, pomodoro e contadores com o relógio ao vivo no botão. |
 | 🎮 **Steam** | Escolha um jogo instalado e o botão ganha a capa dele; um toque abre o jogo. |
 | 🗂️ **Perfis e pastas popup** | **Pastas popup estilo Android** com prévia 2×2 (linkadas a qualquer perfil ou prontas para **Áudio/apps**, **Mídia**, **Câmera** e **OBS**), pastas tradicionais, toque longo e toque duplo, troca automática pelo app em foco, backup `.droiddeck` e modo offline. |
@@ -58,7 +60,8 @@ app na bandeja do sistema; o celular conversa com ele pela rede local.
 | ⏯️ **Mídia** | Tocar/pausar, próxima e anterior para o que estiver tocando no Windows (Spotify, navegador, players). |
 | 📊 **Monitores ao vivo** | Medidores de CPU, GPU, RAM, disco, bateria, ping e rede atualizados a cada segundo; monitor de status de sites (HTTP e latência). |
 | 💬 **Discord** | Silenciar/ensurdecer, entrar em canais, volume de voz, push-to-talk, volume por usuário, soundboard nativo. |
-| 🎥 **OBS Studio** | Cenas, gravação, transmissão, câmera virtual, replay buffer, silenciar e mostrar/ocultar fontes, filtros, marcadores de capítulo, capturas — com estado ao vivo. |
+| 🎥 **OBS e Streamlabs** | OBS Studio e **Streamlabs Desktop**: cenas, gravação, transmissão, câmera virtual, replay buffer, mudo e mostrar/ocultar fontes — com estado ao vivo. |
+| 👥 **Reuniões e Slack** | **Microsoft Teams** (API WebSocket local com estado ao vivo de mudo/câmera/mão/chamada), **Zoom**, **Google Meet** e **Slack** (status, Não perturbe, presença). |
 | 🎵 **Soundboard** | Busque e toque sons do MyInstants, enviados para o seu microfone pelo VB-Cable. |
 | 💡 **Casa inteligente** | Home Assistant, e lâmpadas, tomadas e interruptores Tuya / Smart Life — liga/desliga, brilho e cores, com estado real. |
 | 🎧 **Spotify** | Player, curtir, aleatório, playlists e a capa do álbum no botão (Premium). |
@@ -66,8 +69,9 @@ app na bandeja do sistema; o celular conversa com ele pela rede local.
 | 🔁 **Dois estados e informação** | Botões liga/desliga com ícone e rótulo próprios; relógio digital e analógico, calendário do mês e agenda com vários feeds ICS, clima, tocando agora, notas, feed RSS, porta-retratos, notificações do Windows, saída de comando e valores de URL no botão; macros gravadas pelo teclado. |
 | 🖱️ **Celular como ferramenta do PC** | Use um botão do deck como **trackpad**, **ditado por voz** ou **webcam do celular** — câmera virtual nativa no Windows (`DroidDeck Camera`, Media Foundation + DirectShow), streaming WebSocket binário (Android e navegador) e **filtro de privacidade** em um toque. |
 | 🧠 **Ferramentas de IA** | Acompanhe cotas e tokens de **Claude Code, Codex, OpenCode, Antigravity (`agy`), LiteLLM e FreeLLMAPI**, veja sessões ao vivo e aprove permissões/perguntas pelo celular (watcher nativo para OpenCode v2.5+ e hooks para Claude Code e `agy`). |
-| 🎚️ **Controles deslizantes e botões grandes** | Controles de volume do PC, do microfone ou de um app; botões que ocupam várias casas e **se deformam em memória** ao colocar outro botão sobre um quadrante; ícones em GIF animado. |
-| 🤖 **Automações** | Um botão apertado sozinho num horário, quando um app abre ou fecha, ou quando o PC volta da suspensão. |
+| 🎚️ **Sliders, dials rotativos e botões grandes** | Controles deslizantes e **dials rotativos nativos** (volume, brilho de monitor/luzes, variáveis `$(...)`); botões multi-casa que **se deformam em memória** (formato em L); ícones em GIF animado. |
+| 🤖 **Automações, passos, feedbacks e controle remoto** | Dispare botões por horário, abrir/fechar app, retorno da suspensão, **início/fim de reunião no Teams**, tally ou **mudança de variável**; botões multi-passo em ciclo (`1 → 2 → 3`), feedbacks visuais desacoplados, variáveis `$(...)` ao vivo e entrada remota por **HTTP e OSC opcional**. |
+| 🔒 **Segurança local** | Chaves por dispositivo com revogação instantânea, armazenamento seguro no aparelho (`flutter_secure_storage`) e HTTPS local (`4788`) com pinning SHA-256 no QR de pareamento. |
 | 📥 **Importar e compartilhar** | Importe perfis do Stream Deck da Elgato, compartilhe um perfil por link ou QR, comece pela [galeria de perfis](https://me.gf2.in/DroidDeck/gallery/). |
 | 🖥️ **Vários PCs** | Um celular pareado com mais de um PC, trocando pela barra do deck. |
 | 📱 **iPhone, iPad e USB** | Use o deck em qualquer navegador (iPhone, iPad, outro PC) por um QR code, ou conecte um celular Android pelo cabo USB, sem precisar de Wi-Fi. |
@@ -180,7 +184,7 @@ Issues e pull requests são bem-vindos; veja o [CONTRIBUTING.md](CONTRIBUTING.md
 app para outro idioma é uma ótima primeira contribuição, e dúvidas e ideias vão para as
 [Discussions](https://github.com/ggfto/DroidDeck/discussions).
 
-Se o DroidDeck te ajuda, deixe uma ⭐ — isso ajuda o projeto a chegar em mais gente.
+Se o DroidDeck te ajuda, deixe uma ⭐ — isso ajuda o projeto a chegar em mais gente — ou [apoie com um café no Ko-fi](https://ko-fi.com/gfive91).
 
 ## ⭐ Histórico de estrelas
 

@@ -30,6 +30,9 @@ sidebar. Tap **New automation** and fill in:
 | **When DroidDeck starts** | A few seconds after DroidDeck starts — right after you log in, if it starts with Windows. |
 | **When a tally target goes on air** | When the [target](../integrations/tally.md) turns red. |
 | **When a tally target goes off air** | When it stops being red. Losing the connection doesn't count, because there's no way to know: if OBS closes, nothing fires; when it comes back, the automation compares with the last known state. |
+| **When entering a meeting (Teams)** | Right when Microsoft Teams joins a call (e.g., pause Spotify, turn on studio light, and enable Slack Do Not Disturb). |
+| **When leaving a meeting (Teams)** | When the Microsoft Teams call ends. |
+| **When a variable changes** | When a custom `$(name)` variable changes value (optionally matching a specific value). |
 
 The switch next to each automation turns it on or off. **Test now** (in the item's menu) presses the
 button immediately, without waiting for the event; **Delete** removes it.
@@ -54,3 +57,13 @@ button immediately, without waiting for the event; **Delete** removes it.
       closes, turn it off.
 
 Automations are saved in `%AppData%\DroidDeck\triggers.json` (see [Files & settings](../reference/files.md)).
+
+## Remote control over HTTP & OSC { #remote-control }
+
+External tools (scripts, Home Assistant, Bitfocus Companion, OSC consoles, Streamer.bot) can also press DroidDeck buttons and update variables:
+
+- **HTTP (authenticated with `X-API-KEY`)**:
+  - `POST /api/remote/press/{profile}/{row}/{col}` — presses the button at that 0-based grid position.
+  - `POST /api/remote/button/{profile}/{button}` — presses a button by ID or label.
+  - `GET /api/remote/variables` and `POST /api/remote/variable/{name}` — reads or updates (`set`, `increment`, `decrement`, `toggle`, `append`, `delete`) `$(...)` variables.
+- **OSC (optional UDP)**: set the `DROIDDECK_OSC_PORT` environment variable (e.g., `7574`) to listen on `127.0.0.1` (add `DROIDDECK_OSC_ALLOW_LAN=true` for LAN access): `/droiddeck/press/{profile}/{row}/{col}`, `/droiddeck/button/{profile}/{button}`, and `/droiddeck/var/{name}`.

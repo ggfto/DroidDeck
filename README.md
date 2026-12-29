@@ -13,10 +13,12 @@
 [![APK downloads](https://img.shields.io/github/downloads/ggfto/DroidDeck/DroidDeck.apk?style=for-the-badge&label=APK%20downloads&displayAssetName=false)](https://github.com/ggfto/DroidDeck/releases)
 [![CI](https://img.shields.io/github/actions/workflow/status/ggfto/DroidDeck/ci.yml?branch=main&style=for-the-badge&label=CI)](https://github.com/ggfto/DroidDeck/actions/workflows/ci.yml)
 [![License](https://img.shields.io/github/license/ggfto/DroidDeck?style=for-the-badge)](LICENSE)
+[![Ko-fi](https://img.shields.io/badge/Ko--fi-Support%20on%20Ko--fi-FF5E5B?style=for-the-badge&logo=ko-fi&logoColor=white)](https://ko-fi.com/gfive91)
 
 [**Download**](https://github.com/ggfto/DroidDeck/releases/latest) ·
 [**Website**](https://me.gf2.in/DroidDeck/) ·
-[**Documentation**](https://me.gf2.in/DroidDeck/docs/)
+[**Documentation**](https://me.gf2.in/DroidDeck/docs/) ·
+[**Support on Ko-fi**](https://ko-fi.com/gfive91)
 
 </div>
 
@@ -49,8 +51,8 @@ talks to it over your local network.
 
 | | |
 |---|---|
-| ⌨️ **Shortcuts & apps** | Send key combinations, open programs, files and URLs, run PowerShell/Python/`.bat` scripts, chain steps in a multi-action (with conditions), call webhooks and APIs. |
-| 🪟 **Windows** | Switch the default audio device (headphones ↔ speakers), lock, sleep, turn the screen off. |
+| ⌨️ **Shortcuts, text & apps** | Send key combinations (with a built-in hotkey recorder), type Unicode text with `$(...)` variables, open programs/files/URLs, run PowerShell/Python/`.bat` scripts, chain steps in a multi-action (with conditions), call webhooks and APIs. |
+| 🪟 **Windows & DDC/CI monitors** | Switch default audio device (headphones ↔ speakers), cursor **color picker** (HEX/RGB/HSL), window snap/maximize/minimize/move monitor/Super Alt+F4, restart Explorer, clear clipboard, power controls, plus per-monitor **DDC/CI brightness & video input switching** (HDMI/DP/USB-C). |
 | ⏱️ **Timers** | Countdown, stopwatch, pomodoro and counters with a live clock on the button. |
 | 🎮 **Steam** | Pick an installed game and the button gets its cover; tap to launch it. |
 | 🗂️ **Profiles & popup folders** | Android-style **popup folders** with a live 2×2 preview (link to a profile, or open ready-made **Audio/apps**, **Media**, **Camera** and **OBS** popups), classic folders, long-press and double-tap actions, automatic switching by focused app, `.droiddeck` backups and offline mode. |
@@ -58,7 +60,8 @@ talks to it over your local network.
 | ⏯️ **Media** | Play/pause, next, previous for whatever is playing in Windows (Spotify, browser, players). |
 | 📊 **Live monitors** | CPU, GPU, RAM, disk, battery, ping and network gauges that update every second; website status monitor (HTTP code & latency). |
 | 💬 **Discord** | Mute/deafen, join channels, voice volume, push-to-talk, per-user volume, native soundboard. |
-| 🎥 **OBS Studio** | Scenes, recording, streaming, virtual camera, replay buffer, mute and show/hide sources, filters, chapter markers, screenshots — with live state. |
+| 🎥 **OBS & Streamlabs** | OBS Studio and **Streamlabs Desktop**: scenes, recording, streaming, virtual camera, replay buffer, audio mute and show/hide sources — with live state. |
+| 👥 **Meetings & Slack** | **Microsoft Teams** (native local WebSocket API with live mute/camera/hand/call state), **Zoom**, **Google Meet** and **Slack** (status, Do Not Disturb, presence). |
 | 🎵 **Soundboard** | Search and play sounds from MyInstants, routed to your mic through VB-Cable. |
 | 💡 **Smart home** | Home Assistant, and Tuya / Smart Life lights, plugs and switches — toggles, dimmers and colours, with real state. |
 | 🎧 **Spotify** | Player, like, shuffle, playlists and the album cover on the button (Premium). |
@@ -66,8 +69,9 @@ talks to it over your local network.
 | 🔁 **Two states & info** | Toggle buttons with their own icon and label; digital & analog clock, monthly calendar and multi-ICS agenda, weather, now playing, notes, RSS feeds, photo frame, Windows notifications, command output and URL values on a button; record macros from the keyboard. |
 | 🖱️ **Phone as PC tool** | Use a deck tile as a **trackpad**, **voice dictation** mic or **phone webcam** — native Windows virtual camera (`DroidDeck Camera`, Media Foundation + DirectShow), low-latency binary WebSocket streaming (Android & browser) and a one-tap **privacy filter**. |
 | 🧠 **AI tools** | Track plan quotas & tokens across **Claude Code, Codex, OpenCode, Antigravity (`agy`), LiteLLM and FreeLLMAPI**, monitor live AI sessions, and approve tool prompts/forms from the phone (native OpenCode v2.5+ watcher + Claude Code & `agy` hooks). |
-| 🎚️ **Sliders & big buttons** | Volume sliders for the PC, the mic or one app; multi-cell buttons that **deform around other tiles in memory** (L-shapes); animated GIF icons. |
-| 🤖 **Automations** | Press a button by itself at a set time, when an app opens or closes, or when the PC wakes up. |
+| 🎚️ **Sliders, rotary dials & big buttons** | Linear sliders and **native rotary dials** (volume, monitor/light brightness, `$(...)` variables); multi-cell buttons that **deform around other tiles in memory** (L-shapes); animated GIF icons. |
+| 🤖 **Automations, steps, feedbacks & remote API** | Press buttons automatically on schedule, app open/close, wake, **Teams meeting start/end**, tally or **variable change**; multi-step cyclic buttons (`1 → 2 → 3`), decoupled visual feedbacks, live `$(...)` variables, plus **HTTP & optional OSC** remote triggers. |
+| 🔒 **Local security** | Per-device API keys with one-tap revocation, OS secure storage (`flutter_secure_storage`) and local HTTPS (`4788`) with SHA-256 certificate pinning in the pairing QR. |
 | 📥 **Import & share** | Import Elgato Stream Deck profiles, share a profile by link or QR, start from the [profile gallery](https://me.gf2.in/DroidDeck/gallery/). |
 | 🖥️ **Several PCs** | Pair one phone with more than one PC and switch from the deck's top bar. |
 | 📱 **iPhone, iPad & USB** | Use the deck in any browser (iPhone, iPad, another PC) through a QR code, or connect an Android phone over a USB cable, no Wi-Fi needed. |
@@ -181,7 +185,7 @@ Issues and pull requests are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md). Tr
 your language is a great first contribution, and questions and ideas go to
 [Discussions](https://github.com/ggfto/DroidDeck/discussions).
 
-If DroidDeck is useful to you, consider leaving a ⭐ — it helps the project reach more people.
+If DroidDeck is useful to you, consider leaving a ⭐ — it helps the project reach more people — or [buying me a coffee on Ko-fi](https://ko-fi.com/gfive91).
 
 ## ⭐ Star history
 

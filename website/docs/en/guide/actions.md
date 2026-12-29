@@ -21,12 +21,15 @@ Send keys, open things and script Windows itself.
 
 | Action | What it does |
 |---|---|
-| [Keyboard shortcut](#hotkey) | Sends a key combination to the focused window. |
+| [Keyboard shortcut](#hotkey) | Sends a key combination to the focused window (with a built-in hotkey recorder in the editor). |
+| **Type text** | Types preset Unicode text into the focused window (supports `$(name)` variables and optional Enter). |
 | [Open program](#launch-app) | Opens a program, file, folder or URL. |
 | [Multi-action](#multi-action) | Runs several steps in sequence, with delays and conditions. |
 | [Script](#script) | Runs a PowerShell or Python script or a `.bat` file, with arguments. |
 | [HTTP request](#http) | Calls a webhook or any API. |
-| [Windows](#windows) | Switches the default audio device, locks, sleeps or turns the screen off. |
+| [Windows](#windows) | Default audio device, color picker, window snap/move/force-close, Explorer restart, clipboard clear and power controls. |
+| **Monitor (DDC/CI)** | Per-monitor brightness (preset or `+/-`) and video input switching (HDMI, DisplayPort, USB-C). |
+| **Variable** | Create, increment, toggle or delete custom variables usable in any button via `$(name)`. |
 | [Steam game](#steam) | Opens an installed game, with its cover on the button. |
 
 ### Media and audio
@@ -49,6 +52,9 @@ Voice chat, your stream and the tools around it. Each one needs its integration 
 |---|---|
 | [Discord](../integrations/discord.md) | Voice controls and soundboard. |
 | [OBS](../integrations/obs.md) | Scenes, recording, streaming and more. |
+| **Streamlabs Desktop** | Scenes, recording, streaming, replay buffer and audio sources with live state. |
+| **Meetings (Teams / Zoom / Meet)** | Mute, camera, raise hand, background blur, reactions and leave (live state on Teams). |
+| **Slack** | Custom status, Do Not Disturb and presence in one tap. |
 | [Phone webcam](monitors.md#information) | Toggles the phone camera privacy filter (pauses video showing the DroidDeck card). |
 | [Twitch](../integrations/twitch.md) | Marker, clip, ad, chat, poll and title. |
 | [YouTube](../integrations/youtube.md) | Live chat and viewers. |
@@ -90,7 +96,8 @@ Devices on your network or in your smart-home hub.
 
 Sends keys to **the window that has focus** on the PC, using the Windows *SendKeys* syntax plus `#`
 for the Windows key: `^c` is Ctrl+C, `^+s` is Ctrl+Shift+S, `%{F4}` is Alt+F4, `#d` shows the
-desktop. The full syntax, special keys and limitations are on [Keyboard shortcuts](hotkeys.md).
+desktop. In the editor, click the keyboard icon next to **Keys** to **record the shortcut** directly
+from your keyboard. The full syntax, special keys and limitations are on [Keyboard shortcuts](hotkeys.md).
 
 ## Open program { #launch-app }
 
@@ -165,9 +172,9 @@ survive a PC restart.
 | Action | What it does |
 |---|---|
 | **Change the default audio device** | Sets Windows' default output (or input). With **Toggle with (optional)** set, each tap switches between the two, e.g. headphones ↔ speakers. The button lights up while the chosen device is the default. |
-| **Lock the computer** | Same as ++win+l++. |
-| **Sleep** | Puts the PC to sleep. |
-| **Turn off the display** | Turns the monitors off; moving the mouse turns them back on. |
+| **Color picker (color under cursor)** | Samples the pixel under the cursor in `HEX`, `RGB` or `HSL`, copies it to the clipboard and paints the button with the picked color. |
+| **Windows** | Snap left/right, maximize, minimize, move to the next monitor and force close (Super Alt+F4, guarded against critical system processes). |
+| **System & power** | Restart Explorer (taskbar), clear clipboard, lock (++win+l++), sleep, hibernate, turn off display, restart or shut down the PC. |
 
 ## HTTP request { #http }
 
@@ -289,6 +296,13 @@ In the editor's **Two states** section:
 - **Label when active** and **Icon when active** change the look while the button is active, through
   the toggle or through the action's own state (Discord mute, OBS recording, a light on...). The
   **active colour** sits with the button's colours.
+
+## Cycling steps, visual feedbacks & variables { #automation-power }
+
+- **Cycling steps (Steps)**: under *Cycling steps* in the editor, a button can cycle through multiple steps (`1 → 2 → 3 → 1`), each with its own action, label and background color.
+- **Visual feedbacks**: under *Visual feedbacks*, you can color or relabel any button based on any live state (`obs.recording`, `teams.muted`, `streamlabs.streaming`, `slack.dnd`, `var.score`…), even if the button runs a multi-action or hotkey.
+- **Variables `$(...)`**: write `$(name)` (or `$(obs.scene)`, `$(teams.muted)`, `$(slack.dnd)`, `$(cpu)`, `$(ram)`, `$(time)`) in labels or action parameters; values resolve live.
+- **Native rotary dial**: under *Show on button*, pick **Rotary dial** for a circular knob on the grid (drag to adjust volume, monitor/light brightness or variables; tap the center to run the button's action).
 
 ## Button state
 

@@ -22,12 +22,15 @@ Envie teclas, abra coisas e automatize o próprio Windows.
 
 | Ação | O que faz |
 |---|---|
-| [Atalho de teclado](#hotkey) | Envia uma combinação de teclas para a janela em foco. |
+| [Atalho de teclado](#hotkey) | Envia uma combinação de teclas para a janela em foco (com gravador de atalho no editor). |
+| **Digitar texto** | Digita um texto pronto na janela em foco (aceita variáveis `$(nome)` e Enter opcional). |
 | [Abrir programa](#launch-app) | Abre um programa, arquivo, pasta ou URL. |
 | [Multiação](#multi-action) | Executa vários passos em sequência, com esperas e condições. |
 | [Script](#script) | Roda um script do PowerShell, do Python ou um `.bat`, com argumentos. |
 | [Requisição HTTP](#http) | Chama um webhook ou qualquer API. |
-| [Windows](#windows) | Troca o áudio padrão, trava, suspende ou desliga a tela. |
+| [Windows](#windows) | Áudio padrão, conta-gotas de cor, janelas (snap/monitor/forçar fechar), Explorer, área de transferência e energia. |
+| **Monitor (DDC/CI)** | Brilho por monitor (preset ou `+/-`) e troca de entrada de vídeo (HDMI, DisplayPort, USB-C). |
+| **Variável** | Cria, soma, alterna ou apaga variáveis personalizadas utilizáveis em qualquer botão com `$(nome)`. |
 | [Jogo da Steam](#steam) | Abre um jogo instalado, com a capa no botão. |
 
 ### Mídia e áudio { #media-and-audio }
@@ -50,6 +53,9 @@ Chat de voz, a sua live e as ferramentas em volta dela. Cada uma precisa da inte
 |---|---|
 | [Discord](../integrations/discord.md) | Controles de voz e soundboard. |
 | [OBS](../integrations/obs.md) | Cenas, gravação, transmissão e mais. |
+| **Streamlabs Desktop** | Cenas, gravação, transmissão, replay buffer e fontes de áudio com estado ao vivo. |
+| **Reuniões (Teams / Zoom / Meet)** | Mudo, câmera, levantar mão, desfocar fundo, reações e sair (estado ao vivo no Teams). |
+| **Slack** | Status personalizado, Não perturbe e presença em um toque. |
 | [Webcam do celular](monitors.md#informacao) | Alterna o filtro de privacidade da câmera do celular (pausa exibindo a logo do DroidDeck). |
 | [Twitch](../integrations/twitch.md) | Marcador, clipe, anúncio, chat, enquete e título. |
 | [YouTube](../integrations/youtube.md) | Chat da live e espectadores. |
@@ -91,7 +97,8 @@ Aparelhos na sua rede ou na sua central de casa inteligente.
 
 Envia teclas para **a janela que está em foco** no PC, com a sintaxe *SendKeys* do Windows mais `#`
 para a tecla Windows: `^c` é Ctrl+C, `^+s` é Ctrl+Shift+S, `%{F4}` é Alt+F4, `#d` mostra a área de
-trabalho. A sintaxe completa, as teclas especiais e as limitações estão em
+trabalho. No editor, clique no ícone de teclado ao lado do campo **Teclas** para **gravar o atalho**
+pressionando a combinação diretamente. A sintaxe completa, as teclas especiais e as limitações estão em
 [Atalhos de teclado](hotkeys.md).
 
 ## Abrir programa { #launch-app }
@@ -166,9 +173,9 @@ exemplo, um botão "Zerar" ao lado do relógio. Os contadores continuam valendo 
 | Ação | O que faz |
 |---|---|
 | **Trocar o dispositivo de áudio padrão** | Define a saída (ou entrada) padrão do Windows. Com **Alternar com** preenchido, cada toque alterna entre os dois, por exemplo fone ↔ caixa de som. O botão acende enquanto o dispositivo escolhido é o padrão. |
-| **Travar o computador** | Mesmo que ++win+l++. |
-| **Suspender** | Põe o PC para dormir. |
-| **Desligar a tela** | Desliga os monitores; mexer o mouse liga de novo. |
+| **Conta-gotas (cor sob o cursor)** | Captura a cor do pixel sob o cursor em `HEX`, `RGB` ou `HSL`, copia para a área de transferência e pinta o botão com a cor capturada. |
+| **Janelas** | Encaixar à esquerda/direita, maximizar, minimizar, mover para o próximo monitor e fechar à força (Super Alt+F4, com proteção contra processos críticos do sistema). |
+| **Sistema e energia** | Reiniciar Explorer (barra de tarefas), limpar área de transferência, travar (++win+l++), suspender, hibernar, desligar a tela, reiniciar ou desligar o PC. |
 
 ## Requisição HTTP { #http }
 
@@ -290,6 +297,13 @@ Na seção **Dois estados** do editor:
 - **Rótulo quando ativo** e **Ícone quando ativo** trocam o visual quando o botão está ativo, pelo
   alternar ou pelo estado da própria ação (mudo do Discord, gravação do OBS, lâmpada acesa...).
   A **cor quando ativo** fica junto das cores do botão.
+
+## Passos em ciclo, feedbacks visuais e variáveis { #automation-power }
+
+- **Passos em ciclo (Steps)**: na seção *Passos em ciclo* do editor, um botão pode alternar entre vários passos em sequência (`1 → 2 → 3 → 1`), cada um com sua própria ação, rótulo e cor.
+- **Feedbacks visuais**: na seção *Feedbacks visuais*, você pode pintar a cor ou trocar o rótulo de qualquer botão a partir de qualquer estado ao vivo (`obs.recording`, `teams.muted`, `streamlabs.streaming`, `slack.dnd`, `var.placar`…), mesmo quando a ação principal do botão for uma multiação ou atalho.
+- **Variáveis `$(...)`**: use `$(nome)` (ou `$(obs.scene)`, `$(teams.muted)`, `$(slack.dnd)`, `$(cpu)`, `$(ram)`, `$(time)`) no rótulo ou nos parâmetros de texto/HTTP/multiação; o valor atualiza ao vivo.
+- **Dial rotativo nativo**: em *Mostrar no botão*, escolha **Dial rotativo** para criar um controle circular (girar para ajustar volume, brilho do monitor/luzes ou variáveis; tocar no centro para executar a ação do botão).
 
 ## Estado do botão
 
