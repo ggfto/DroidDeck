@@ -187,6 +187,8 @@ your language is a great first contribution, and questions and ideas go to
 
 If DroidDeck is useful to you, consider leaving a ⭐ — it helps the project reach more people — or [buying me a coffee on Ko-fi](https://ko-fi.com/gfive91).
 
+[![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/gfive91)
+
 ## ⭐ Star history
 
 <a href="https://star-history.com/#ggfto/DroidDeck&Date">

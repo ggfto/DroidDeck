@@ -154,6 +154,9 @@ extra:
   social:
     - icon: fontawesome/brands/github
       link: https://github.com/ggfto/DroidDeck
+    - icon: simple/kofi
+      link: https://ko-fi.com/gfive91
+      name: Support on Ko-fi
 
 markdown_extensions:
   - admonition

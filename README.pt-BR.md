@@ -186,6 +186,8 @@ app para outro idioma é uma ótima primeira contribuição, e dúvidas e ideias
 
 Se o DroidDeck te ajuda, deixe uma ⭐ — isso ajuda o projeto a chegar em mais gente — ou [apoie com um café no Ko-fi](https://ko-fi.com/gfive91).
 
+[![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/gfive91)
+
 ## ⭐ Histórico de estrelas
 
 <a href="https://star-history.com/#ggfto/DroidDeck&Date">

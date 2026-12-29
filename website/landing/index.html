@@ -440,6 +440,7 @@ curl -X POST http://pc:4787/api/StreamDeck/execute \
       <p class="ios"><span data-i18n="dl.ios">iPhone or iPad? There's no app to install: with DroidDeck running on the PC, the deck opens in Safari.</span> <a class="link" href="docs/getting-started/browser-usb/" data-docs data-i18n="dl.ios.link">How it works</a></p>
       <div class="cta">
         <a class="btn btn-ghost" href="docs/getting-started/installation/" data-docs><svg aria-hidden="true"><use href="#i-book"/></svg><span data-i18n="dl.guide">Installation guide</span></a>
+        <a class="btn btn-ghost" href="https://ko-fi.com/gfive91" target="_blank" rel="noopener"><span aria-hidden="true">☕</span><span data-i18n="dl.kofi">Support on Ko-fi</span></a>
       </div>
       <p class="gh"><a class="link" href="https://github.com/ggfto/DroidDeck" data-i18n="dl.gh">Like it? Star DroidDeck on GitHub</a></p>
     </div>
@@ -455,6 +456,7 @@ curl -X POST http://pc:4787/api/StreamDeck/execute \
       <a href="https://github.com/ggfto/DroidDeck/releases" data-i18n="foot.releases">Releases</a>
       <a href="https://github.com/ggfto/DroidDeck/blob/main/CHANGELOG.md" data-i18n="foot.changes">What's new</a>
       <a href="https://github.com/ggfto/DroidDeck/issues" data-i18n="foot.issues">Report an issue</a>
+      <a href="https://ko-fi.com/gfive91" target="_blank" rel="noopener" data-i18n="foot.kofi">Support on Ko-fi</a>
     </nav>
   </div>
 </footer>
@@ -517,9 +519,9 @@ const PT = {
   "dl.win.note":"<strong>Pode rodar sem medo: o instalador só ainda não tem assinatura digital.</strong> Se o Windows disser “O Windows protegeu o computador”, clique em <b>Mais informações → Executar assim mesmo</b>.",
   "dl.android.note":"<strong>Pode instalar sem medo: ele só não vem da Play Store.</strong> Na primeira vez, o Android pede para liberar instalações pelo navegador (“instalar apps desconhecidos”). Libere e abra o arquivo.",
   "dl.ios":"iPhone ou iPad? Não tem app para instalar: com o DroidDeck rodando no PC, o deck abre no Safari.","dl.ios.link":"Como funciona",
-  "dl.guide":"Guia de instalação","dl.gh":"Curtiu? Dê uma estrela no GitHub",
+  "dl.guide":"Guia de instalação","dl.kofi":"Apoiar no Ko-fi","dl.gh":"Curtiu? Dê uma estrela no GitHub",
   "ver":"Versão {v}, lançada em {d}.","ver.link":"Novidades",
-  "foot.made":"Feito no Brasil","foot.gallery":"Galeria de perfis","foot.releases":"Versões","foot.changes":"Novidades","foot.issues":"Reportar um problema"
+  "foot.made":"Feito no Brasil","foot.gallery":"Galeria de perfis","foot.releases":"Versões","foot.changes":"Novidades","foot.issues":"Reportar um problema","foot.kofi":"Apoiar no Ko-fi"
 };
 const ES = {
   "nav.features":"Funciones","nav.gallery":"Galería","nav.docs":"Docs (en inglés)",
@@ -566,9 +568,9 @@ const ES = {
   "dl.win.note":"<strong>Es seguro ejecutarlo: al instalador solo le falta la firma digital.</strong> Si Windows dice “Windows protegió su PC”, haz clic en <b>Más información → Ejecutar de todas formas</b>.",
   "dl.android.note":"<strong>Es seguro instalarla: solo que no viene de Play Store.</strong> La primera vez, Android te pide permitir instalaciones desde el navegador (“instalar apps desconocidas”). Permítelo y abre el archivo.",
   "dl.ios":"¿iPhone o iPad? No hay app que instalar: con DroidDeck funcionando en el PC, el deck se abre en Safari.","dl.ios.link":"Cómo funciona (en inglés)",
-  "dl.guide":"Guía de instalación (en inglés)","dl.gh":"¿Te gusta? Dale una estrella en GitHub",
+  "dl.guide":"Guía de instalación (en inglés)","dl.kofi":"Apoyar en Ko-fi","dl.gh":"¿Te gusta? Dale una estrella en GitHub",
   "ver":"Versión {v}, publicada el {d}.","ver.link":"Novedades",
-  "foot.made":"Hecho en Brasil","foot.gallery":"Galería de perfiles","foot.releases":"Versiones","foot.changes":"Novedades","foot.issues":"Informar de un problema"
+  "foot.made":"Hecho en Brasil","foot.gallery":"Galería de perfiles","foot.releases":"Versiones","foot.changes":"Novedades","foot.issues":"Informar de un problema","foot.kofi":"Apoyar en Ko-fi"
 };
 const EN = { ...EN_EXTRA };
 document.querySelectorAll("[data-i18n]").forEach(el => EN[el.dataset.i18n] = el.textContent);
