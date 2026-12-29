@@ -3,7 +3,10 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
 using System.Linq;
+using System.Threading.Tasks;
+using DroidDeck.Hubs;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.SignalR;
 
 namespace DroidDeck.Controllers
 {
@@ -17,6 +20,31 @@ namespace DroidDeck.Controllers
     [Route("api/system")]
     public class SystemController : ControllerBase
     {
+        private readonly IHubContext<DeckHub>? _hub;
+
+        public SystemController(IHubContext<DeckHub>? hub = null) => _hub = hub;
+
+        /// <summary>
+        /// Pede ao PC (Velopack) para checar atualizações agora — chamado quando o celular
+        /// verifica ou encontra uma versão nova, mantendo PC e Android sincronizados.
+        /// </summary>
+        [HttpPost("check-updates")]
+        public async Task<IActionResult> CheckUpdates()
+        {
+            var version = await Program.Updater.CheckAndDownloadAsync();
+            if (!string.IsNullOrEmpty(version) && _hub != null)
+            {
+                try { await _hub.Clients.All.SendAsync("ReceiveUpdateAvailable", new { version }); }
+                catch { }
+            }
+            return Ok(new
+            {
+                available = !string.IsNullOrEmpty(version),
+                version,
+                installed = Program.Updater.IsInstalled,
+            });
+        }
+
         [HttpGet("processes")]
         public IActionResult Processes()
         {

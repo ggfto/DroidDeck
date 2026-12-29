@@ -51,6 +51,10 @@
           {
             "path": "dist/DroidDeck.ipa",
             "label": "2. iOS app (.ipa, unsigned — sideload with AltStore/SideStore)"
+          },
+          {
+            "path": "dist/SHA256SUMS.txt",
+            "label": "SHA-256 checksums"
           }
         ]
       }

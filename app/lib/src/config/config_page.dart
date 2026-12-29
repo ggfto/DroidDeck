@@ -9,6 +9,8 @@ import 'package:droiddeck/src/stream_deck/backup/backup_buttons.dart';
 import 'package:droiddeck/src/config/integrations_page.dart';
 import 'package:droiddeck/src/config/paired_devices_page.dart';
 import 'package:droiddeck/src/config/triggers_page.dart';
+import 'package:droiddeck/src/config/update_dialog.dart';
+import 'package:droiddeck/src/services/update_service.dart';
 import 'package:droiddeck/src/config/pc_switcher.dart';
 import 'package:droiddeck/src/connection/pc_store.dart';
 import 'package:flutter/material.dart';
@@ -30,6 +32,7 @@ class ConfigPage extends StatefulWidget {
 class ConfigPageState extends State<ConfigPage> {
   final _ipController = TextEditingController();
   bool _isLoading = false;
+  bool _checkingUpdate = false;
   String? _appVersion;
   String? _pcVersion;
 
@@ -348,6 +351,35 @@ class ConfigPageState extends State<ConfigPage> {
     }
   }
 
+  Future<void> _checkUpdates() async {
+    if (_checkingUpdate) return;
+    setState(() => _checkingUpdate = true);
+    try {
+      final result = await updateService.check(force: true, includeDismissed: true);
+      if (!mounted) return;
+      if (result.status == UpdateCheckStatus.updateAvailable && result.latestRelease != null) {
+        await showAppUpdateDialog(
+          context,
+          release: result.latestRelease!,
+          currentVersion: result.currentVersion,
+        );
+      } else if (result.status == UpdateCheckStatus.upToDate) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              tr('Você já está na versão mais recente (v{version}).',
+                  {'version': result.currentVersion}),
+            ),
+          ),
+        );
+      } else if (result.message != null) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(result.message!)));
+      }
+    } finally {
+      if (mounted) setState(() => _checkingUpdate = false);
+    }
+  }
+
   /// Deck no navegador: mostra a qual PC está ligado e permite esquecer a chave.
   Widget _buildBrowserPairing() {
     return ListTile(
@@ -473,6 +505,21 @@ class ConfigPageState extends State<ConfigPage> {
                 MaterialPageRoute(builder: (_) => const TriggersPage()),
               ),
             ),
+            if (!kIsWeb)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: _checkingUpdate
+                    ? const SizedBox(
+                        width: 22,
+                        height: 22,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.system_update_outlined),
+                title: Text(tr('Verificar atualizações')),
+                subtitle: Text(tr('Checa a última versão no GitHub com verificação SHA-256')),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: _checkingUpdate ? null : _checkUpdates,
+              ),
             ListTile(
               contentPadding: EdgeInsets.zero,
               leading: const Icon(Icons.star_outline),

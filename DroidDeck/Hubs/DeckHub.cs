@@ -94,6 +94,11 @@ namespace DroidDeck.Hubs
                 try { await Clients.Caller.SendAsync(Services.VariableService.Event, vars.GetState()); }
                 catch { }
             }
+            if (!string.IsNullOrEmpty(Program.Updater.PendingVersion))
+            {
+                try { await Clients.Caller.SendAsync("ReceiveUpdateAvailable", new { version = Program.Updater.PendingVersion }); }
+                catch { }
+            }
             if (_services.GetService(typeof(Services.InfoService)) is Services.InfoService info)
             {
                 try

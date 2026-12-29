@@ -5,6 +5,7 @@ using DroidDeck.Lib;
 using DroidDeck.Lib.Tray;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -79,6 +80,15 @@ namespace DroidDeck
             });
 
             var host = CreateHostBuilder(args).Build();
+            // Quando o PC baixa uma versão nova pelo Velopack, avisa o celular conectado para checar o APK também.
+            var hub = host.Services.GetService<Microsoft.AspNetCore.SignalR.IHubContext<Hubs.DeckHub>>();
+            if (hub != null)
+            {
+                Updater.UpdateReady += version =>
+                {
+                    _ = hub.Clients.All.SendAsync("ReceiveUpdateAvailable", new { version });
+                };
+            }
             var webTask = host.RunAsync(cts.Token);
 
             using var trayHost = TrayHostFactory.Create(loggerFactory, headless: false);

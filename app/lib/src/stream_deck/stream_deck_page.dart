@@ -1,6 +1,7 @@
 import 'package:droiddeck/src/config/pc_switcher.dart';
 import 'package:droiddeck/src/plugins/plugin_profile_switch.dart';
 import 'package:droiddeck/src/services/signalr_service.dart';
+import 'package:droiddeck/src/config/update_dialog.dart';
 import 'package:droiddeck/src/services/update_service.dart';
 import 'package:droiddeck/src/stream_deck/layout/desktop_layout.dart';
 import 'package:droiddeck/src/studio/companion_surface_page.dart';
@@ -1223,7 +1224,7 @@ class _UpdateBanner extends StatelessWidget {
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  tr('Nova versão {version} disponível', {'version': upd.version}),
+                  tr('Nova versão {version} disponível', {'version': upd.versionLabel}),
                   style: TextStyle(color: scheme.onPrimaryContainer, fontWeight: FontWeight.w600),
                 ),
               ),
@@ -1235,7 +1236,7 @@ class _UpdateBanner extends StatelessWidget {
                 )
               else
                 TextButton(
-                  onPressed: updateService.downloadAndInstall,
+                  onPressed: () => showAppUpdateDialog(context, release: upd),
                   child: Text(tr('Atualizar')),
                 ),
               IconButton(

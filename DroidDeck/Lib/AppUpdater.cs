@@ -18,7 +18,7 @@ namespace DroidDeck.Lib
     {
         public const string RepoUrl = "https://github.com/ggfto/DroidDeck";
 
-        private static readonly TimeSpan CheckInterval = TimeSpan.FromHours(6);
+        private static readonly TimeSpan CheckInterval = TimeSpan.FromHours(24);
 
         private readonly UpdateManager _manager = new(new GithubSource(RepoUrl, null, false));
         private readonly SemaphoreSlim _lock = new(1, 1);

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:droiddeck/core/core.dart';
 import 'package:droiddeck/src/connection/usb_route.dart';
 import 'package:droiddeck/src/plugins/plugin_look_store.dart';
+import 'package:droiddeck/src/services/update_service.dart';
 import 'package:droiddeck/src/stream_deck/actions/action_catalog.dart';
 import 'package:flutter/foundation.dart';
 import 'package:signalr_netcore/signalr_client.dart';
@@ -457,6 +458,11 @@ class SignalRService {
 
     // Tema instalado, trocado ou excluído no PC.
     _hubConnection?.on('ReceiveThemesUpdate', (_) => _syncThemes());
+
+    // PC encontrou uma atualização (Velopack): dispara a checagem do APK no celular também.
+    _hubConnection?.on('ReceiveUpdateAvailable', (_) {
+      updateService.check(force: true, notifyPc: false);
+    });
 
     // Estado de mute de um processo mudou → atualiza para os botões toggle.
     _hubConnection?.on('ReceiveMuteState', (arguments) {
