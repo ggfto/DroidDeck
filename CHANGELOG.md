@@ -1,3 +1,19 @@
+# [1.23.0](https://github.com/ggfto/DroidDeck/compare/v1.22.0...v1.23.0) (2026-12-29)
+
+
+### Bug Fixes
+
+* **webcam:** alinhar standby da fonte de navegador com a câmera virtual ([12b1c6b](https://github.com/ggfto/DroidDeck/commit/12b1c6bcad558a2921841d28f9a90ff1da3d6236))
+
+
+### Features
+
+* adicionar automação (variáveis, passos, feedbacks, HTTP/OSC), ações do Windows/texto/Spotify e Slack ([7f5798a](https://github.com/ggfto/DroidDeck/commit/7f5798af5b591258d6d9777e4155df3d6fad68cd))
+* adicionar Monitor DDC/CI, gravador de atalho, gatilhos de reunião/variável e dial rotativo nativo ([14dcf81](https://github.com/ggfto/DroidDeck/commit/14dcf81eae3d2818371673ee0d3ffb3e3b355d51))
+* **integrations:** adicionar Microsoft Teams/Zoom/Meet e Streamlabs Desktop com estado ao vivo ([62b6918](https://github.com/ggfto/DroidDeck/commit/62b6918ebf361f8dab5982078a2f7ced03ff00eb))
+* **security:** chaves por dispositivo com revogação, flutter_secure_storage e HTTPS local com pinning no QR ([6bcbd61](https://github.com/ggfto/DroidDeck/commit/6bcbd61f66fb2da0b3e4a48fbac89e93efd59be0))
+* **updater:** verificação SHA-256, diálogo com notas da release, ciclo unificado 24h e sync PC ↔ celular ([3af30f7](https://github.com/ggfto/DroidDeck/commit/3af30f7f863abf85c987cf069b65d872ffa365a1))
+
 # [1.22.0](https://github.com/ggfto/DroidDeck/compare/v1.21.0...v1.22.0) (2026-12-27)
 
 
