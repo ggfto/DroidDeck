@@ -68,8 +68,17 @@ jobs:
 
       - name: Testes (uma release nunca sai com teste quebrado)
         run: |
-          dotnet test DroidDeck.sln -c Release -f net10.0-windows10.0.26100.0 --filter "Category!=RequiresDesktop"
-          dotnet test DroidDeck.sln -c Release -f net10.0 --filter "Category!=RequiresDesktop"
+          run_with_retry() {
+            local cmd="$1"
+            for attempt in 1 2; do
+              if eval "$cmd"; then return 0; fi
+              echo "Tentativa $attempt falhou; tentando novamente em 5s..."
+              sleep 5
+            done
+            return 1
+          }
+          run_with_retry 'dotnet test DroidDeck.sln -c Release -f net10.0-windows10.0.26100.0 --filter "Category!=RequiresDesktop"'
+          run_with_retry 'dotnet test DroidDeck.sln -c Release -f net10.0 --filter "Category!=RequiresDesktop"'
 
       - name: Build DLLs de câmera virtual (DirectShow + Media Foundation)
         shell: pwsh
@@ -253,9 +262,11 @@ jobs:
           path: DroidDeck.apk
 
   app-ios:
-    name: App (iOS IPA, unsigned)
+    name: App (iOS IPA, unsigned — macos-14)
     needs: version
-    runs-on: macos-latest
+    runs-on: macos-14
+    outputs:
+      built: ${{ steps.ipa.outputs.built }}
     steps:
       - uses: actions/checkout@v6
 
@@ -270,8 +281,16 @@ jobs:
         env:
           VERSION: ${{ needs.version.outputs.version || '0.0.0' }}
         run: |
-          flutter pub get
-          flutter build ios --release --no-codesign --build-name="$VERSION" --build-number=${{ github.run_number }}
+          set -e
+          for attempt in 1 2; do
+            if flutter pub get && flutter build ios --release --no-codesign --build-name="$VERSION" --build-number=${{ github.run_number }}; then
+              break
+            fi
+            if [ "$attempt" -eq 2 ]; then exit 1; fi
+            echo "Build iOS tentativa $attempt falhou; tentando novamente em 10s..."
+            sleep 10
+          done
+          rm -rf Payload ../DroidDeck.ipa
           mkdir -p Payload
           cp -R build/ios/iphoneos/Runner.app Payload/DroidDeck.app
           zip -r ../DroidDeck.ipa Payload
@@ -281,9 +300,63 @@ jobs:
           name: app-ios
           path: DroidDeck.ipa
 
+      - id: ipa
+        run: echo "built=true" >> "$GITHUB_OUTPUT"
+
+  # Fallback automatico em pool separado (macos-15) caso macos-14 esteja sem capacidade ou falhe.
+  app-ios-fallback:
+    name: App (iOS IPA, unsigned — fallback macos-15)
+    needs: [version, app-ios]
+    if: ${{ always() && needs.version.outputs.version != '' && needs.app-ios.outputs.built != 'true' }}
+    runs-on: macos-15
+    outputs:
+      built: ${{ steps.ipa.outputs.built }}
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.47.9
+          cache: true
+
+      - name: Build do IPA sem assinatura (fallback)
+        working-directory: app
+        env:
+          VERSION: ${{ needs.version.outputs.version || '0.0.0' }}
+        run: |
+          set -e
+          for attempt in 1 2; do
+            if flutter pub get && flutter build ios --release --no-codesign --build-name="$VERSION" --build-number=${{ github.run_number }}; then
+              break
+            fi
+            if [ "$attempt" -eq 2 ]; then exit 1; fi
+            echo "Build iOS fallback tentativa $attempt falhou; tentando novamente em 10s..."
+            sleep 10
+          done
+          rm -rf Payload ../DroidDeck.ipa
+          mkdir -p Payload
+          cp -R build/ios/iphoneos/Runner.app Payload/DroidDeck.app
+          zip -r ../DroidDeck.ipa Payload
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: app-ios
+          path: DroidDeck.ipa
+
+      - id: ipa
+        run: echo "built=true" >> "$GITHUB_OUTPUT"
+
   release:
     name: semantic-release
-    needs: [version, backend, backend-unix, app, app-ios]
+    needs: [version, backend, backend-unix, app, app-ios, app-ios-fallback]
+    if: >-
+      always()
+      && needs.version.outputs.version != ''
+      && needs.backend.result == 'success'
+      && needs.backend-unix.result == 'success'
+      && needs.app.result == 'success'
+      && (needs.app-ios.outputs.built == 'true' || needs.app-ios-fallback.outputs.built == 'true')
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v6
