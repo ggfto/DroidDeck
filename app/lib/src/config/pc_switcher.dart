@@ -1,4 +1,5 @@
 import 'package:droiddeck/core/core.dart';
+import 'package:droiddeck/src/connection/pinned_http.dart';
 import 'package:droiddeck/src/connection/usb_route.dart';
 import 'package:droiddeck/src/connection/pc_store.dart';
 import 'package:droiddeck/src/services/signalr_service.dart';
@@ -21,6 +22,9 @@ Future<void> switchToPc(BuildContext context, SavedPc pc) async {
 /// Pede o nome do PC (nome do Windows) e guarda, se o PC ainda tem o nome provisório.
 Future<void> fetchPcName(SavedPc pc) async {
   if (pc.name != pc.ip && pc.name != 'PC') return;
+  if (pc.usesHttps) {
+    PinnedTls.setActivePin(host: pc.ip, fingerprintSha256: pc.certFingerprint);
+  }
   try {
     final r = await Dio(BaseOptions(
       connectTimeout: const Duration(seconds: 3),

@@ -1,10 +1,13 @@
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb, TargetPlatform;
 import 'package:droiddeck/src/connection/constants.dart';
+import 'package:droiddeck/src/connection/pinned_http.dart';
+import 'package:droiddeck/src/connection/secure_key_store.dart';
 import 'package:droiddeck/src/services/server_discovery_service.dart';
 import 'package:droiddeck/src/services/signalr_service.dart';
 import 'package:droiddeck/core/core.dart';
 import 'package:droiddeck/src/stream_deck/backup/backup_buttons.dart';
 import 'package:droiddeck/src/config/integrations_page.dart';
+import 'package:droiddeck/src/config/paired_devices_page.dart';
 import 'package:droiddeck/src/config/triggers_page.dart';
 import 'package:droiddeck/src/config/pc_switcher.dart';
 import 'package:droiddeck/src/connection/pc_store.dart';
@@ -103,8 +106,17 @@ class ConfigPageState extends State<ConfigPage> {
             leading: Icon(pc.id == PcStore.currentId
                 ? Icons.radio_button_checked
                 : Icons.radio_button_unchecked),
-            title: Text(pc.name),
-            subtitle: Text('${pc.ip}:${pc.port}'),
+            title: Row(
+              children: [
+                Expanded(child: Text(pc.name)),
+                if (pc.usesHttps)
+                  Tooltip(
+                    message: tr('HTTPS com certificate pinning'),
+                    child: Icon(Icons.lock_outline, size: 16, color: Colors.green.shade400),
+                  ),
+              ],
+            ),
+            subtitle: Text(pc.usesHttps ? 'https://${pc.ip}:${pc.httpsPort}' : '${pc.ip}:${pc.port}'),
             onTap: pc.id == PcStore.currentId ? null : () => switchToPc(context, pc),
             trailing: PopupMenuButton<String>(
               onSelected: (v) => v == 'rename' ? _renamePc(pc) : _removePc(pc),
@@ -208,18 +220,20 @@ class ConfigPageState extends State<ConfigPage> {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(Constants.ipAddrKey, ip); // Save raw IP for UI
     await prefs.setString(Constants.portKey, port); // persiste a porta p/ o splash
-    final apiKey = prefs.getString(Constants.apiKeyKey); // mantém a chave do pareamento
+    final apiKey = await SecureKeyStore.readCurrentApiKey() ??
+        prefs.getString(Constants.apiKeyKey); // mantém a chave do pareamento
     final host = ip.contains(':') ? ip.substring(0, ip.indexOf(':')) : ip;
     final pc = await PcStore.upsert(ip: host, port: port, apiKey: apiKey);
     fetchPcName(pc);
 
     // Update Singletons immediately
+    final effectiveUrl = pc.usesHttps ? pc.baseUrl : baseUrl;
     final client = Injector.get<DroidDeckClient>();
-    client.setBaseUrl(baseUrl);
+    client.setBaseUrl(effectiveUrl);
     client.setApiKey(apiKey);
 
     final signalR = Injector.get<SignalRService>();
-    await signalR.updateUrl(baseUrl, apiKey: apiKey); // Use local baseUrl, not client.baseUrl
+    await signalR.updateUrl(effectiveUrl, apiKey: apiKey);
 
     if (mounted) {
       Navigator.of(context).pushReplacementNamed('/home');
@@ -235,34 +249,86 @@ class ConfigPageState extends State<ConfigPage> {
     final uri = Uri.tryParse(result);
     final ip = uri?.queryParameters['ip'];
     final port = uri?.queryParameters['port'] ?? Constants.defaultPort;
-    final key = uri?.queryParameters['key'];
+    final qrKey = uri?.queryParameters['key'];
+    final qrHttpsPort = uri?.queryParameters['httpsPort'];
+    final qrFp = uri?.queryParameters['fp'];
 
     if (uri == null ||
         uri.scheme != 'droiddeck' ||
         ip == null ||
         ip.isEmpty ||
-        key == null ||
-        key.isEmpty) {
+        qrKey == null ||
+        qrKey.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(tr('Esse QR não é de pareamento do DroidDeck. Use o da janela "Parear dispositivo (QR)" do PC.'))),
       );
       return;
     }
 
-    final baseUrl = 'http://$ip:$port';
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(Constants.ipAddrKey, ip);
-    await prefs.setString(Constants.portKey, port); // persiste a porta p/ o splash
-    await prefs.setString(Constants.apiKeyKey, key);
-    // Parear com outro PC acrescenta à lista; o mesmo IP atualiza a chave.
-    final pc = await PcStore.upsert(ip: ip, port: port, apiKey: key);
+    final platformName = switch (defaultTargetPlatform) {
+      TargetPlatform.android => 'android',
+      TargetPlatform.iOS => 'ios',
+      _ => 'mobile',
+    };
+    final deviceLabel = platformName == 'ios' ? 'iPhone / iPad' : 'Android';
+
+    // 1) Tenta trocar a chave do QR por uma chave individual deste aparelho via HTTPS pinado;
+    //    se a porta HTTPS estiver bloqueada no firewall, cai para HTTP sem travar o pareamento.
+    var activeKey = qrKey;
+    String? pinnedHttpsPort;
+    String? pinnedFp;
+
+    Future<bool> tryClaim(String targetBaseUrl, {bool withPin = false}) async {
+      if (withPin) {
+        PinnedTls.setActivePin(host: ip, fingerprintSha256: qrFp);
+      } else {
+        PinnedTls.setActivePin();
+      }
+      try {
+        final resp = await Dio(BaseOptions(
+          connectTimeout: const Duration(seconds: 3),
+          receiveTimeout: const Duration(seconds: 3),
+          headers: {'X-API-KEY': qrKey},
+        )).post('$targetBaseUrl/api/pairing/claim', data: {
+          'name': deviceLabel,
+          'platform': platformName,
+        });
+        if (resp.data is Map && resp.data['key'] is String && (resp.data['key'] as String).isNotEmpty) {
+          activeKey = resp.data['key'] as String;
+          if (withPin) {
+            pinnedHttpsPort = qrHttpsPort;
+            pinnedFp = qrFp;
+          }
+          return true;
+        }
+      } catch (_) {}
+      return false;
+    }
+
+    var claimed = false;
+    if (qrHttpsPort != null && qrHttpsPort.isNotEmpty && qrFp != null && qrFp.isNotEmpty) {
+      claimed = await tryClaim('https://$ip:$qrHttpsPort', withPin: true);
+    }
+    if (!claimed) {
+      await tryClaim('http://$ip:$port', withPin: false);
+    }
+
+    // Parear com outro PC acrescenta à lista; o mesmo IP atualiza a chave e o pin TLS.
+    final pc = await PcStore.upsert(
+      ip: ip,
+      port: port,
+      apiKey: activeKey,
+      httpsPort: pinnedHttpsPort,
+      certFingerprint: pinnedFp,
+    );
     await fetchPcName(pc);
 
+    final baseUrl = pc.baseUrl;
     final client = Injector.get<DroidDeckClient>();
     client.setBaseUrl(baseUrl);
-    client.setApiKey(key);
+    client.setApiKey(activeKey);
     final signalR = Injector.get<SignalRService>();
-    await signalR.updateUrl(baseUrl, apiKey: key);
+    await signalR.updateUrl(baseUrl, apiKey: activeKey);
 
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -375,6 +441,17 @@ class ConfigPageState extends State<ConfigPage> {
               ),
             ),
             const BackupButtons(),
+            if (WebMode.configurator)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.devices_outlined),
+                title: Text(tr('Dispositivos pareados')),
+                subtitle: Text(tr('Gerenciar chaves por aparelho, revogar acessos e ver HTTPS local')),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const PairedDevicesPage()),
+                ),
+              ),
             ListTile(
               contentPadding: EdgeInsets.zero,
               leading: const Icon(Icons.extension_outlined),

@@ -14,6 +14,7 @@ namespace DroidDeck.Auth
     {
         private static readonly object _lock = new();
         private static string? _cached;
+        private static string? _loadedDir;
 
         private static string KeyFilePath
         {
@@ -26,10 +27,14 @@ namespace DroidDeck.Auth
         /// <summary>Chave atual (gera e persiste na primeira chamada).</summary>
         public static string GetKey()
         {
-            if (_cached != null) return _cached;
+            var dir = AppPaths.LocalDir;
+            if (_cached != null && string.Equals(_loadedDir, dir, StringComparison.OrdinalIgnoreCase))
+                return _cached;
             lock (_lock)
             {
-                if (_cached != null) return _cached;
+                if (_cached != null && string.Equals(_loadedDir, dir, StringComparison.OrdinalIgnoreCase))
+                    return _cached;
+                _loadedDir = dir;
                 try
                 {
                     var path = KeyFilePath;
@@ -49,6 +54,39 @@ namespace DroidDeck.Auth
                     return _cached ??= Generate();
                 }
             }
+        }
+
+        /// <summary>Gera e persiste uma nova chave mestra (invalida QRs antigos e clientes legados).</summary>
+        public static string RotateMasterKey()
+        {
+            lock (_lock)
+            {
+                var generated = Generate();
+                _loadedDir = AppPaths.LocalDir;
+                try { SecretFile.WriteAllText(KeyFilePath, generated); } catch { }
+                return _cached = generated;
+            }
+        }
+
+        /// <summary>
+        /// Valida uma chave em tempo constante contra a chave mestra e contra todas as chaves
+        /// individuais de dispositivos pareados.
+        /// </summary>
+        public static bool Validate(string? provided, string? remoteIp, out PairedDevice? device)
+        {
+            device = null;
+            if (string.IsNullOrEmpty(provided)) return false;
+
+            var master = GetKey();
+            var providedBytes = System.Text.Encoding.UTF8.GetBytes(provided);
+            var masterBytes = System.Text.Encoding.UTF8.GetBytes(master);
+            if (providedBytes.Length == masterBytes.Length &&
+                CryptographicOperations.FixedTimeEquals(providedBytes, masterBytes))
+            {
+                return true;
+            }
+
+            return PairedDeviceStore.TryMatch(provided, remoteIp, out device);
         }
 
         private static string Generate()

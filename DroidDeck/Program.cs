@@ -34,14 +34,8 @@ namespace DroidDeck
 
             Lib.Log.DropOversizedLegacyLog();
 
-            // Bind em todas as interfaces — senão o celular na mesma rede recebe "connection
-            // refused" (Kestrel sozinho escuta só em localhost). Em dev o launchSettings já
-            // define ASPNETCORE_URLS, mas o .exe publicado não lê launchSettings, então
-            // garantimos aqui. O usuário ainda pode sobrescrever via variável de ambiente.
-            if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("ASPNETCORE_URLS")))
-            {
-                Environment.SetEnvironmentVariable("ASPNETCORE_URLS", $"http://0.0.0.0:{Lib.PairingInfo.Port}");
-            }
+            // Bind configurado no Kestrel (HTTP 4787 + HTTPS 4788 autoassinado com pinning) em
+            // CreateHostBuilder, salvo quando o usuario definiu ASPNETCORE_URLS explicitamente.
 
             // Diagnóstico/headless de pareamento: imprime a URI e salva o QR em PNG, depois sai.
             if (args.Contains("--print-pairing"))
@@ -118,6 +112,25 @@ namespace DroidDeck
                 })
                 .ConfigureWebHostDefaults(webBuilder =>
                 {
+                    if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("ASPNETCORE_URLS")))
+                    {
+                        webBuilder.ConfigureKestrel(kestrel =>
+                        {
+                            kestrel.ListenAnyIP(Lib.PairingInfo.Port);
+                            var httpsPort = Lib.PairingInfo.HttpsPort;
+                            if (httpsPort > 0 && DroidDeck.Auth.LocalTlsCertProvider.GetCertificate() is { } cert)
+                            {
+                                try
+                                {
+                                    kestrel.ListenAnyIP(httpsPort, listen => listen.UseHttps(cert));
+                                }
+                                catch (Exception ex)
+                                {
+                                    Console.WriteLine($"[HTTPS] Porta {httpsPort} indisponivel: {ex.Message}");
+                                }
+                            }
+                        });
+                    }
                     webBuilder.ConfigureServices(services =>
                     {
                         // Variáveis de app/versão

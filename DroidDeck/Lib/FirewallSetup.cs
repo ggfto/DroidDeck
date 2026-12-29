@@ -17,11 +17,12 @@ namespace DroidDeck.Lib
         public const int DiscoveryPort = 7573;
 
         private static string TcpRule => $"DroidDeck (TCP {PairingInfo.Port})";
+        private static string HttpsRule => $"DroidDeck HTTPS (TCP {PairingInfo.DefaultHttpsPort})";
         private static string UdpRule => $"DroidDeck discovery (UDP {DiscoveryPort})";
 
-        /// <summary>As duas regras ja existem? Consultar nao exige administrador.</summary>
+        /// <summary>As regras ja existem? Consultar nao exige administrador.</summary>
         public static bool RulesExist() =>
-            !OperatingSystem.IsWindows() || (RuleExists(TcpRule) && RuleExists(UdpRule));
+            !OperatingSystem.IsWindows() || (RuleExists(TcpRule) && RuleExists(HttpsRule) && RuleExists(UdpRule));
 
         private static bool RuleExists(string name)
         {
@@ -52,9 +53,11 @@ namespace DroidDeck.Lib
         public static bool AddRules()
         {
             if (!OperatingSystem.IsWindows()) return false;
+            var httpsPort = PairingInfo.HttpsPort > 0 ? PairingInfo.HttpsPort : PairingInfo.DefaultHttpsPort;
             var commands = string.Join(" & ",
-                Delete(TcpRule), Delete(UdpRule),
+                Delete(TcpRule), Delete(HttpsRule), Delete(UdpRule),
                 Add(TcpRule, "TCP", PairingInfo.Port),
+                Add(HttpsRule, "TCP", httpsPort),
                 Add(UdpRule, "UDP", DiscoveryPort));
             return RunElevated(commands);
         }
@@ -62,7 +65,7 @@ namespace DroidDeck.Lib
         /// <summary>Remove as regras (desinstalacao). Tambem pede elevacao.</summary>
         public static bool RemoveRules() =>
             OperatingSystem.IsWindows()
-                ? RunElevated(string.Join(" & ", Delete(TcpRule), Delete(UdpRule)))
+                ? RunElevated(string.Join(" & ", Delete(TcpRule), Delete(HttpsRule), Delete(UdpRule)))
                 : true;
 
         private static string Delete(string name) =>

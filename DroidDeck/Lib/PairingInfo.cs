@@ -10,13 +10,30 @@ namespace DroidDeck.Lib
     public static class PairingInfo
     {
         public const int Port = 4787;
+        public const int DefaultHttpsPort = 4788;
 
-        /// <summary>URI escaneada pelo app: droiddeck://pair?ip=..&port=..&key=..</summary>
+        /// <summary>Porta HTTPS local (0 desativa; pode sobrescrever com DROIDDECK_HTTPS_PORT).</summary>
+        public static int HttpsPort
+        {
+            get
+            {
+                var raw = System.Environment.GetEnvironmentVariable("DROIDDECK_HTTPS_PORT");
+                if (int.TryParse(raw, out var parsed) && parsed >= 0 && parsed <= 65535)
+                    return parsed;
+                return DefaultHttpsPort;
+            }
+        }
+
+        /// <summary>URI escaneada pelo app: droiddeck://pair?ip=..&port=..&key=..&httpsPort=..&fp=..</summary>
         public static string BuildUri()
         {
             var ip = NetworkInfo.GetLanIp();
             var key = ApiKeyProvider.GetKey();
-            return $"droiddeck://pair?ip={ip}&port={Port}&key={key}";
+            var uri = $"droiddeck://pair?ip={ip}&port={Port}&key={key}";
+            var httpsPort = HttpsPort;
+            if (httpsPort > 0 && LocalTlsCertProvider.GetFingerprintSha256() is { Length: > 0 } fp)
+                uri += $"&httpsPort={httpsPort}&fp={fp}";
+            return uri;
         }
 
         /// <summary>

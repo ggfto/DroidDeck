@@ -1,6 +1,9 @@
 import 'dart:convert';
 
 import 'package:droiddeck/src/connection/constants.dart';
+import 'package:droiddeck/src/connection/pinned_http.dart';
+import 'package:droiddeck/src/connection/secure_key_store.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Um PC pareado com este celular.
@@ -10,6 +13,8 @@ class SavedPc {
   final String ip;
   final String port;
   final String? apiKey;
+  final String? httpsPort;
+  final String? certFingerprint;
 
   const SavedPc({
     required this.id,
@@ -17,20 +22,46 @@ class SavedPc {
     required this.ip,
     required this.port,
     this.apiKey,
+    this.httpsPort,
+    this.certFingerprint,
   });
 
-  String get baseUrl => 'http://$ip:$port';
+  bool get usesHttps =>
+      !kIsWeb &&
+      httpsPort != null &&
+      httpsPort!.isNotEmpty &&
+      certFingerprint != null &&
+      certFingerprint!.isNotEmpty;
 
-  SavedPc copyWith({String? name, String? apiKey}) => SavedPc(
+  String get baseUrl => usesHttps ? 'https://$ip:$httpsPort' : 'http://$ip:$port';
+
+  SavedPc copyWith({
+    String? name,
+    String? apiKey,
+    String? httpsPort,
+    String? certFingerprint,
+  }) =>
+      SavedPc(
         id: id,
         name: name ?? this.name,
         ip: ip,
         port: port,
         apiKey: apiKey ?? this.apiKey,
+        httpsPort: httpsPort ?? this.httpsPort,
+        certFingerprint: certFingerprint ?? this.certFingerprint,
       );
 
-  Map<String, dynamic> toJson() =>
-      {'id': id, 'name': name, 'ip': ip, 'port': port, 'apiKey': apiKey};
+  /// No mobile a chave fica no Keystore/Keychain ([SecureKeyStore]), nunca em texto puro no JSON.
+  Map<String, dynamic> toJson({bool includeKey = false}) => {
+        'id': id,
+        'name': name,
+        'ip': ip,
+        'port': port,
+        if (includeKey && apiKey != null) 'apiKey': apiKey,
+        if (httpsPort != null && httpsPort!.isNotEmpty) 'httpsPort': httpsPort,
+        if (certFingerprint != null && certFingerprint!.isNotEmpty)
+          'certFingerprint': certFingerprint,
+      };
 
   factory SavedPc.fromJson(Map<String, dynamic> j) => SavedPc(
         id: '${j['id']}',
@@ -38,11 +69,14 @@ class SavedPc {
         ip: '${j['ip']}',
         port: '${j['port'] ?? Constants.defaultPort}',
         apiKey: j['apiKey'] as String?,
+        httpsPort: j['httpsPort'] as String?,
+        certFingerprint: j['certFingerprint'] as String?,
       );
 }
 
-/// PCs pareados e qual está em uso. O PC atual também fica nas chaves antigas
-/// (IP, porta, chave), que o resto do app lê; o cache do deck é separado por PC.
+/// PCs pareados e qual está em uso. As chaves de API ficam no armazenamento seguro do SO
+/// ([SecureKeyStore]); dados não-sensíveis (IP, porta, nome, fingerprint) ficam em
+/// SharedPreferences, e o cache do deck é separado por PC.
 class PcStore {
   static const _listKey = 'pcs';
   static const _currentKey = 'pc_current';
@@ -53,17 +87,26 @@ class PcStore {
   static Future<List<SavedPc>> load() async {
     final prefs = await SharedPreferences.getInstance();
     var list = _decode(prefs.getString(_listKey));
+    var migrated = false;
+
     if (list.isEmpty) {
       // Versões antigas guardavam um PC só, direto nas chaves de conexão.
       final ip = prefs.getString(Constants.ipAddrKey);
       if (ip != null && ip.isNotEmpty) {
+        final legacyKey =
+            await SecureKeyStore.readCurrentApiKey() ?? prefs.getString(Constants.apiKeyKey);
         final pc = SavedPc(
           id: _newId(),
           name: 'PC',
           ip: ip.contains(':') ? ip.substring(0, ip.indexOf(':')) : ip,
           port: prefs.getString(Constants.portKey) ?? Constants.defaultPort,
-          apiKey: prefs.getString(Constants.apiKeyKey),
+          apiKey: legacyKey,
         );
+        if (legacyKey != null && legacyKey.isNotEmpty) {
+          await SecureKeyStore.writePcKey(pc.id, legacyKey);
+          await SecureKeyStore.writeCurrentApiKey(legacyKey);
+          if (!kIsWeb) await prefs.remove(Constants.apiKeyKey);
+        }
         list = [pc];
         await prefs.setString(_listKey, _encode(list));
         await prefs.setString(_currentKey, pc.id);
@@ -73,9 +116,37 @@ class PcStore {
           if (v != null) await prefs.setString(scoped(key, pc.id), v);
         }
       }
+    } else {
+      // Migra chaves que ainda estavam em texto puro no JSON para o SecureKeyStore.
+      final hydrated = <SavedPc>[];
+      for (final pc in list) {
+        String? key = await SecureKeyStore.readPcKey(pc.id);
+        if ((key == null || key.isEmpty) && pc.apiKey != null && pc.apiKey!.isNotEmpty) {
+          key = pc.apiKey;
+          await SecureKeyStore.writePcKey(pc.id, key);
+          migrated = true;
+        } else if (pc.apiKey != null && pc.apiKey!.isNotEmpty && !kIsWeb) {
+          migrated = true;
+        }
+        hydrated.add(pc.copyWith(apiKey: key));
+      }
+      list = hydrated;
+      if (migrated) {
+        await _save(list);
+      }
+      if (!kIsWeb) {
+        final plainCurrent = prefs.getString(Constants.apiKeyKey);
+        if (plainCurrent != null && plainCurrent.isNotEmpty) {
+          final existingSecure = await SecureKeyStore.readCurrentApiKey();
+          if (existingSecure == null || existingSecure.isEmpty) {
+            await SecureKeyStore.writeCurrentApiKey(plainCurrent);
+          }
+          await prefs.remove(Constants.apiKeyKey);
+        }
+      }
     }
-    currentId = prefs.getString(_currentKey) ??
-        (list.isNotEmpty ? list.first.id : null);
+
+    currentId = prefs.getString(_currentKey) ?? (list.isNotEmpty ? list.first.id : null);
     return list;
   }
 
@@ -93,6 +164,8 @@ class PcStore {
     required String port,
     String? apiKey,
     String? name,
+    String? httpsPort,
+    String? certFingerprint,
   }) async {
     final list = await load();
     final index = list.indexWhere((p) => p.ip == ip && p.port == port);
@@ -104,11 +177,24 @@ class PcStore {
         ip: ip,
         port: port,
         apiKey: apiKey ?? list[index].apiKey,
+        httpsPort: httpsPort ?? list[index].httpsPort,
+        certFingerprint: certFingerprint ?? list[index].certFingerprint,
       );
       list[index] = pc;
     } else {
-      pc = SavedPc(id: _newId(), name: name ?? ip, ip: ip, port: port, apiKey: apiKey);
+      pc = SavedPc(
+        id: _newId(),
+        name: name ?? ip,
+        ip: ip,
+        port: port,
+        apiKey: apiKey,
+        httpsPort: httpsPort,
+        certFingerprint: certFingerprint,
+      );
       list.add(pc);
+    }
+    if (pc.apiKey != null && pc.apiKey!.isNotEmpty) {
+      await SecureKeyStore.writePcKey(pc.id, pc.apiKey);
     }
     await _save(list);
     await select(pc);
@@ -123,6 +209,7 @@ class PcStore {
   static Future<void> remove(String id) async {
     final prefs = await SharedPreferences.getInstance();
     final list = (await load()).where((p) => p.id != id).toList();
+    await SecureKeyStore.deletePcKey(id);
     await _save(list);
     await prefs.remove(scoped('deck_cache', id));
     await prefs.remove(scoped('deck_last_profile', id));
@@ -131,25 +218,33 @@ class PcStore {
         await select(list.first);
       } else {
         currentId = null;
+        PinnedTls.setActivePin();
         await prefs.remove(_currentKey);
         await prefs.remove(Constants.ipAddrKey);
         await prefs.remove(Constants.apiKeyKey);
+        await SecureKeyStore.deleteCurrentApiKey();
       }
     }
   }
 
-  /// Passa a usar este PC: grava nas chaves de conexão que o app lê ao abrir.
+  /// Passa a usar este PC: grava nas chaves de conexão seguras e ativa o pinning TLS se houver.
   static Future<void> select(SavedPc pc) async {
     final prefs = await SharedPreferences.getInstance();
     currentId = pc.id;
     await prefs.setString(_currentKey, pc.id);
     await prefs.setString(Constants.ipAddrKey, pc.ip);
     await prefs.setString(Constants.portKey, pc.port);
-    if (pc.apiKey != null) {
-      await prefs.setString(Constants.apiKeyKey, pc.apiKey!);
+    if (pc.apiKey != null && pc.apiKey!.isNotEmpty) {
+      await SecureKeyStore.writePcKey(pc.id, pc.apiKey);
+      await SecureKeyStore.writeCurrentApiKey(pc.apiKey);
     } else {
-      await prefs.remove(Constants.apiKeyKey);
+      await SecureKeyStore.deleteCurrentApiKey();
     }
+    if (!kIsWeb) await prefs.remove(Constants.apiKeyKey);
+    PinnedTls.setActivePin(
+      host: pc.usesHttps ? pc.ip : null,
+      fingerprintSha256: pc.usesHttps ? pc.certFingerprint : null,
+    );
   }
 
   /// Chave de preferência separada por PC (cache do deck, último perfil).
@@ -162,7 +257,7 @@ class PcStore {
       (await SharedPreferences.getInstance()).setString(_listKey, _encode(list));
 
   static String _encode(List<SavedPc> list) =>
-      jsonEncode(list.map((p) => p.toJson()).toList());
+      jsonEncode(list.map((p) => p.toJson(includeKey: kIsWeb)).toList());
 
   static List<SavedPc> _decode(String? raw) {
     if (raw == null || raw.isEmpty) return [];

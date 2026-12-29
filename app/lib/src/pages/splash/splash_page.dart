@@ -1,5 +1,7 @@
 import 'package:droiddeck/src/connection/browser_url.dart';
 import 'package:droiddeck/src/connection/pc_store.dart';
+import 'package:droiddeck/src/connection/pinned_http.dart';
+import 'package:droiddeck/src/connection/secure_key_store.dart';
 import 'package:droiddeck/src/connection/usb_route.dart';
 import 'package:droiddeck/src/connection/constants.dart';
 import 'package:droiddeck/src/services/signalr_service.dart';
@@ -42,7 +44,21 @@ class SplashPageState extends State<SplashPage> {
         final fromUrl = Uri.base.queryParameters['pair'];
         if (fromUrl != null && fromUrl.isNotEmpty) {
           clearPairingFromUrl();
-          await sp.setString(Constants.apiKeyKey, fromUrl);
+          var claimedKey = fromUrl;
+          // Troca a chave do QR por uma chave individual revogável para este navegador.
+          try {
+            client.setApiKey(fromUrl);
+            final claimed = await client.postJson('/api/pairing/claim', {
+              'name': tr('Navegador'),
+              'platform': 'web',
+            });
+            if (claimed is Map && claimed['key'] is String && (claimed['key'] as String).isNotEmpty) {
+              claimedKey = claimed['key'] as String;
+            }
+          } catch (_) {
+            // PC antigo sem /api/pairing/claim: segue com a chave do QR.
+          }
+          await sp.setString(Constants.apiKeyKey, claimedKey);
         }
         key = sp.getString(Constants.apiKeyKey);
         if (key != null) {
@@ -65,16 +81,22 @@ class SplashPageState extends State<SplashPage> {
       if (mounted) Navigator.of(context).pushReplacementNamed('/home');
       return;
     }
-    // Lista de PCs pareados (migra o PC único das versões antigas).
-    await PcStore.load();
+    // Lista de PCs pareados (migra chaves legadas para o SecureKeyStore).
+    final currentPc = await PcStore.current();
     final sp = await SharedPreferences.getInstance();
-    final ip = sp.getString(Constants.ipAddrKey);
-    final port = sp.getString(Constants.portKey) ?? Constants.defaultPort;
-    final apiKey = sp.getString(Constants.apiKeyKey);
+    final ip = currentPc?.ip ?? sp.getString(Constants.ipAddrKey);
+    final port = currentPc?.port ?? sp.getString(Constants.portKey) ?? Constants.defaultPort;
+    final apiKey = currentPc?.apiKey ?? await SecureKeyStore.readCurrentApiKey() ?? sp.getString(Constants.apiKeyKey);
 
     if (ip != null && ip.isNotEmpty && mounted) {
-      // Pelo cabo USB quando o PC responde nele; senão pela rede.
-      final baseUrl = await UsbRoute.pick('http://$ip:$port', apiKey: apiKey);
+      if (currentPc != null && currentPc.usesHttps) {
+        PinnedTls.setActivePin(host: currentPc.ip, fingerprintSha256: currentPc.certFingerprint);
+      } else {
+        PinnedTls.setActivePin();
+      }
+      final preferredUrl = currentPc?.baseUrl ?? 'http://$ip:$port';
+      // Pelo cabo USB quando o PC responde nele; senão pela rede (HTTPS pinado se disponível).
+      final baseUrl = await UsbRoute.pick(preferredUrl, apiKey: apiKey);
       if (!mounted) return;
 
       final client = Injector.get<DroidDeckClient>();

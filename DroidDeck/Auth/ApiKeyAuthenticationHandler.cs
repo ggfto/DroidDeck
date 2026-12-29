@@ -44,22 +44,21 @@ namespace DroidDeck.Auth
             if (string.IsNullOrEmpty(provided))
                 return Task.FromResult(AuthenticateResult.Fail("Missing API Key"));
 
-            var expected = ApiKeyProvider.GetKey();
-            if (!FixedTimeEquals(provided, expected))
+            var remoteIp = Context.Connection.RemoteIpAddress?.ToString();
+            if (!ApiKeyProvider.Validate(provided, remoteIp, out var device))
                 return Task.FromResult(AuthenticateResult.Fail("Invalid API Key"));
 
-            var claims = new[] { new Claim(ClaimTypes.Name, "ApiKeyUser") };
+            var claims = device != null
+                ? new[]
+                {
+                    new Claim(ClaimTypes.Name, device.Name),
+                    new Claim("device_id", device.Id),
+                }
+                : new[] { new Claim(ClaimTypes.Name, "ApiKeyUser") };
             var identity = new ClaimsIdentity(claims, Scheme.Name);
             var principal = new ClaimsPrincipal(identity);
             var ticket = new AuthenticationTicket(principal, Scheme.Name);
             return Task.FromResult(AuthenticateResult.Success(ticket));
-        }
-
-        private static bool FixedTimeEquals(string a, string b)
-        {
-            // Comparação em tempo constante (evita timing attacks). Tamanhos diferentes -> false.
-            return CryptographicOperations.FixedTimeEquals(
-                Encoding.UTF8.GetBytes(a), Encoding.UTF8.GetBytes(b));
         }
     }
 }

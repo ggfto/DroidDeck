@@ -133,8 +133,9 @@ namespace DroidDeck.Controllers
                 ActionPolicy.IsLoopbackHost(HttpContext.Request.Host))
                 return true;
             var token = HttpContext.Request.Query["access_token"].ToString();
-            return token.Length > 0 && CryptographicOperations.FixedTimeEquals(
-                Encoding.UTF8.GetBytes(token), Encoding.UTF8.GetBytes(ApiKeyProvider.GetKey()));
+            if (string.IsNullOrEmpty(token)) return false;
+            var remoteIp = HttpContext.Connection.RemoteIpAddress?.ToString();
+            return ApiKeyProvider.Validate(token, remoteIp, out _);
         }
 
         private IActionResult Denied() => StatusCode(403, new { error = "Só com a chave de pareamento." });

@@ -1,9 +1,14 @@
 import 'package:droiddeck/src/connection/constants.dart';
 import 'package:droiddeck/src/connection/pc_store.dart';
+import 'package:droiddeck/src/connection/secure_key_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  setUp(() {
+    SecureKeyStore.resetForTests();
+    PcStore.currentId = null;
+  });
   test('migra o PC único das versões antigas, com o deck guardado', () async {
     SharedPreferences.setMockInitialValues({
       Constants.ipAddrKey: '192.168.0.10',
@@ -30,10 +35,11 @@ void main() {
     final list = await PcStore.load();
     expect(list, hasLength(2));
     expect(list.firstWhere((p) => p.id == a.id).apiKey, 'k3');
-    // O PC em uso vai para as chaves de conexão que o app lê ao abrir.
+    // O PC em uso vai para o armazenamento seguro (não fica em texto puro no SharedPreferences).
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getString(Constants.ipAddrKey), '10.0.0.1');
-    expect(prefs.getString(Constants.apiKeyKey), 'k3');
+    expect(prefs.getString(Constants.apiKeyKey), isNull);
+    expect(await SecureKeyStore.readCurrentApiKey(), 'k3');
   });
 
   test('esquecer o PC em uso passa para o próximo', () async {

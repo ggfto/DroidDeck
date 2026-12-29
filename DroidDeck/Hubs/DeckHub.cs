@@ -1,9 +1,11 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using Microsoft.AspNetCore.SignalR;
 using System.Threading.Tasks;
+using DroidDeck.Auth;
 using DroidDeck.Lib;
 
 namespace DroidDeck.Hubs
@@ -17,6 +19,24 @@ namespace DroidDeck.Hubs
         private static int _connectedCount = 0;
         public static int ConnectedCount => Volatile.Read(ref _connectedCount);
 
+        // Conexoes ativas por ConnectionId -> (deviceId, context), para derrubar na hora quando revogado.
+        private static readonly ConcurrentDictionary<string, (string DeviceId, HubCallerContext Ctx)> _deviceConnections = new();
+
+        static DeckHub()
+        {
+            PairedDeviceStore.DeviceRevoked += deviceId =>
+            {
+                foreach (var kv in _deviceConnections.ToArray())
+                {
+                    if (string.Equals(kv.Value.DeviceId, deviceId, StringComparison.Ordinal))
+                    {
+                        _deviceConnections.TryRemove(kv.Key, out _);
+                        try { kv.Value.Ctx.Abort(); } catch { }
+                    }
+                }
+            };
+        }
+
         public DeckHub(IServiceProvider services)
         {
             _services = services;
@@ -27,6 +47,9 @@ namespace DroidDeck.Hubs
         public override async Task OnConnectedAsync()
         {
             Interlocked.Increment(ref _connectedCount);
+            var deviceId = Context.User?.FindFirst("device_id")?.Value;
+            if (!string.IsNullOrEmpty(deviceId))
+                _deviceConnections[Context.ConnectionId] = (deviceId, Context);
             // Idioma da conexao: ?lang= (o app manda) ou o Accept-Language (navegador).
             var http = Context.GetHttpContext();
             var language = http?.Request.Query["lang"].ToString() is { Length: > 0 } q
@@ -217,6 +240,7 @@ namespace DroidDeck.Hubs
 
         public override async Task OnDisconnectedAsync(Exception? exception)
         {
+            _deviceConnections.TryRemove(Context.ConnectionId, out _);
             // Celular que caiu com o dedo numa tecla: solta so as dele.
             Lib.Input.HeldKeys.Shared.ReleaseOwner(Context.ConnectionId);
             MicHold?.ReleaseOwner(Context.ConnectionId);
