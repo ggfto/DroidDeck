@@ -1,3 +1,10 @@
+## [1.23.1](https://github.com/ggfto/DroidDeck/compare/v1.23.0...v1.23.1) (2026-12-29)
+
+
+### Bug Fixes
+
+* **security:** promover automaticamente conexões HTTP pareadas para HTTPS pinado (4788) ([d4d3916](https://github.com/ggfto/DroidDeck/commit/d4d3916cda6ff3b2d7368257901ef79a9815bc14))
+
 # [1.23.0](https://github.com/ggfto/DroidDeck/compare/v1.22.0...v1.23.0) (2026-12-29)
 
 
